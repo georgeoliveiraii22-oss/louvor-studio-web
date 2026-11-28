@@ -733,6 +733,7 @@
       U.panel('Multitrack (opcional)', 'AudioWaveform',
         e.cloud && cloudVisible(e).length ? h('div', { class: 'row' }, U.neon('AudioWaveform', true, ''), h('span', { class: 'hi' }, L.plural(cloudVisible(e).length, 'faixa na nuvem', 'faixas na nuvem'))) : null,
         cloudList.length ? h('div', { class: 'col', style: { gap: '6px' } }, cloudList) : null,
+        cloudVisible(e).length > 1 ? U.btn2('Apagar faixas…', 'Trash2', function () { askDeleteTracks(e); }, { full: true, disabled: e.busy }) : null,
         U.body(cloudList.length ? 'Toque em ⋯ numa faixa para renomear, trocar o arquivo ou apagar só ela. Dá para acrescentar mais (mesma taxa e duração das que já estão).' : 'Sem multitrack a música fica só com link, tom e BPM. Para ensaiar, envie as faixas separadas (até 24): MP3, M4A, WAV ou FLAC. O que não for MP3 de bitrate constante é convertido no aparelho.', 'var(--muted)', 12),
         dropZone(e, stemsList)),
       e.progress ? [U.body(e.progress[0], null, 13), h('div', { class: 'loading-bar' }, h('i', { style: { width: Math.round(e.progress[1] * 100) + '%' } }))] : null,
@@ -885,6 +886,56 @@
       U.iconBtn(playing ? 'Pause' : 'Play', playing ? 'Parar de ouvir' : 'Ouvir a faixa ' + t.name, function () { preview(e, t); }, { color: playing ? 'var(--accent-text)' : null }),
       h('div', { class: 'grow tn' }, h('div', { class: 'hi semi ell', style: { fontSize: '15px' } }, t.name), size ? h('div', { class: 'muted tiny' }, L.bytes(size)) : null),
       more);
+  }
+
+  /** Escolher várias faixas (ou todas) e apagar de uma vez. Sem nenhuma faixa, a música fica "sem multitrack". */
+  function askDeleteTracks(e) {
+    var all = cloudVisible(e), on = {}, dlg = null;
+    function count() { return all.filter(function (t) { return on[t.id]; }).length; }
+    function redraw() { if (dlg) dlg.rebuild(); }
+    dlg = L.dialog({
+      title: 'Apagar faixas',
+      body: function () {
+        var n = count(), tudo = n === all.length;
+        return h('div', { class: 'col', style: { gap: '4px' } },
+          U.body('Marque as faixas que vão sair da multitrack. Sem nenhuma faixa, a música fica sem multitrack (só link, tom e BPM).', 'var(--muted)', 13),
+          h('button', { class: 'textbtn', style: { alignSelf: 'flex-start' }, onclick: function () { all.forEach(function (t) { on[t.id] = !tudo; }); redraw(); } }, tudo ? 'Desmarcar todas' : 'Marcar todas'),
+          all.map(function (t) {
+            return h('label', { class: 'row', style: { minHeight: '44px', cursor: 'pointer', gap: '10px' } },
+              h('input', { type: 'checkbox', checked: !!on[t.id], style: { width: '20px', height: '20px' }, onchange: function (ev) { on[t.id] = ev.target.checked; redraw(); } }),
+              h('span', { class: 'hi ell' }, t.name));
+          }));
+      },
+      actions: function (close) {
+        var n = count();
+        return [h('button', { class: 'textbtn muted', onclick: close }, 'Cancelar'),
+          h('button', { class: 'textbtn', style: { color: 'var(--bad)' }, disabled: !n, onclick: function () {
+            var list = all.filter(function (t) { return on[t.id]; });
+            close(); deleteTracks(e, list);
+          } }, !n ? 'Apagar' : n === all.length ? 'Apagar todas (' + n + ')' : 'Apagar (' + n + ')')];
+      }
+    });
+  }
+  function deleteTracks(e, list) {
+    if (!list.length) return;
+    if (e.prev && list.some(function (t) { return t.id === e.prev.id; })) stopPrev(e);
+    list.forEach(function (t) { e.hidden[t.id] = true; });
+    if (Ed === e) L.render();
+    var timer = setTimeout(async function () {
+      var done = {};
+      try {
+        for (var i = 0; i < list.length; i++) { L.must(await sb.rpc('delete_track', { _track: list[i].id })); done[list[i].id] = true; }
+      } catch (x) { L.toast(L.errorText(x)); }
+      e.cloud = (e.cloud || []).filter(function (x) { return !done[x.id]; });
+      list.forEach(function (t) { delete e.hidden[t.id]; });
+      e.tracks = e.cloud.length;
+      Nuvem.emptyTrash(sb);
+      await D.reloadSongs();
+      if (Ed === e) L.render();
+    }, 6000);
+    L.toast(list.length === 1 ? 'Faixa “' + list[0].name + '” apagada.' : list.length + ' faixas apagadas.', { label: 'Desfazer', ms: 6000, fn: function () {
+      clearTimeout(timer); list.forEach(function (t) { delete e.hidden[t.id]; }); if (Ed === e) L.render();
+    } });
   }
 
   function askDeleteTrack(e, t) {

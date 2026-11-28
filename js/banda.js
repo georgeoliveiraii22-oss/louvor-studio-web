@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.33.9', [
+      'Editar música › Apagar faixas…: marque as faixas (ou todas) e apague de uma vez. Sem nenhuma faixa, a música fica "sem multitrack".'
+    ]],
     ['1.33.8', [
       'Estúdio: a lista das partes agora quebra em várias linhas, então dá para ver e escolher todas (antes as do fim ficavam escondidas).',
       'Estúdio: tocando, dá para arrastar a linha do tempo para olhar outro ponto sem a tela voltar sozinha para o cursor. Ela volta a acompanhar quando o cursor aparece de novo na tela ou quando você toca de novo.'
