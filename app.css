@@ -1825,3 +1825,13 @@ textarea.crm-in { resize: vertical; line-height: 1.45; }
   .stagehero .hero-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .hlbox .hl { font-size: clamp(44px, 4.1vw, 58px); width: 9.6em; max-width: 100%; }
 }
+
+/* CRM: onde a pessoa usa (Web, Android, iPhone), ao lado do nome */
+.crm-nome { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.crm-nome > .ell { min-width: 0; max-width: 100%; }
+.crm-disps { display: inline-flex; gap: 4px; flex: none; }
+.crm-disp { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 7px 3px 6px; border-radius: 999px; background: var(--control); color: var(--text); white-space: nowrap; }
+.crm-disp .crm-ic { display: inline-flex; }
+.crm-disp.d-android { background: rgba(52, 211, 153, 0.14); color: var(--ok); }
+.crm-disp.d-ios { background: var(--accent-soft); color: var(--accent-text); }
+.crm-disp.vazio { color: var(--muted); font-weight: 500; }

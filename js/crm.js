@@ -263,6 +263,17 @@
       l.length > 300 ? h('div', { class: 'muted small' }, 'Mostrando 300 de ' + l.length + '. Use a busca ou os filtros para achar alguém.') : null];
   }
 
+  // Onde a pessoa usa: de onde abriu o app (app_ping, 0051) + onde a notificação está ligada (push_tokens).
+  // O iPhone da loja (até a 1.0.5) não avisa quando abre: ali só aparece se a notificação estiver ligada.
+  var DISP = [['site', 'Web', 'globe'], ['android', 'Android', 'phone'], ['ios', 'iPhone', 'phone']];
+  function dispositivos(p) {
+    var tem = {};
+    (p.plataformas || []).concat(p.celulares || []).forEach(function (x) { tem[x] = true; });
+    var l = DISP.filter(function (d) { return tem[d[0]]; });
+    if (!l.length) return h('span', { class: 'crm-disps' }, h('span', { class: 'crm-disp vazio', title: 'Ainda não sabemos de onde esta pessoa usa' }, '?'));
+    return h('span', { class: 'crm-disps' }, l.map(function (d) { return h('span', { class: 'crm-disp d-' + d[0], title: 'Usa no ' + d[1] }, ic(d[2], 11), d[1]); }));
+  }
+
   function linhaPessoa(p) {
     var bandas = (p.bandas || []).map(function (b) { return b.nome + (b.papel === 'leader' ? ' (líder)' : ''); }).join(', ');
     var hoje = new Date().toISOString().slice(0, 10);
@@ -272,7 +283,7 @@
       h('span', null, h('input', { type: 'checkbox', checked: !!C.sel[p.id], 'aria-label': 'Marcar ' + p.nome,
         onchange: function (e) { if (e.target.checked) C.sel[p.id] = true; else delete C.sel[p.id]; render(); } })),
       h('span', { class: 'crm-quem' },
-        h('span', { class: 'semi hi ell' }, p.nome, p.lider ? h('span', { class: 'crm-lider', title: 'Líder', html: icon('crown', 13) }) : null),
+        h('span', { class: 'crm-nome' }, h('span', { class: 'semi hi ell' }, p.nome, p.lider ? h('span', { class: 'crm-lider', title: 'Líder', html: icon('crown', 13) }) : null), dispositivos(p)),
         h('span', { class: 'muted small ell' }, bandas || 'Sem banda'),
         h('span', { class: 'muted tiny ell' }, p.email)),
       h('span', { class: 'crm-col2' }, saudeChip(p.ultimo_uso), h('span', { class: 'muted small' }, haDias(p.ultimo_uso)),
@@ -292,12 +303,12 @@
   }
   function exportar(l) {
     var cab = ['Nome', 'E-mail', 'Bandas', 'Plano', 'Líder', 'Saúde', 'Último uso', 'Conta criada', 'Dias de uso (30)', 'Aberturas (30)', 'Escalas (30)', 'Confirmou (30)',
-      'Sem resposta', 'Ensaiei (30)', 'Gravações (30)', 'Gravações', 'Mensagens (30)', 'Músicas criadas', 'Celular', 'Etapa', 'Etiquetas', 'Próximo contato', 'Anotações'];
+      'Sem resposta', 'Ensaiei (30)', 'Gravações (30)', 'Gravações', 'Mensagens (30)', 'Músicas criadas', 'Usa no', 'Celular', 'Etapa', 'Etiquetas', 'Próximo contato', 'Anotações'];
     var linhas = l.map(function (p) {
       return [p.nome, p.email, (p.bandas || []).map(function (b) { return b.nome; }).join(' / '), planoNome(p.plano), p.lider ? 'sim' : 'não',
         (SAUDE.find(function (s) { return s[0] === saudeDe(p.ultimo_uso); }) || [])[1], p.ultimo_uso ? new Date(p.ultimo_uso).toLocaleString('pt-BR') : '',
         data(p.criado_em), p.dias_ativos_30, p.aberturas_30, p.escalas_30, p.confirmou_30, p.sem_resposta, p.ensaiei_30, p.gravacoes_30, p.gravacoes, p.mensagens_30,
-        p.musicas_criadas, (p.celulares || []).join(' / '), etapaNome(p.etapa || 'novo'), (p.etiquetas || []).join(' / '), p.proximo_contato || '', p.notas];
+        p.musicas_criadas, DISP.filter(function (d) { return (p.plataformas || []).concat(p.celulares || []).indexOf(d[0]) >= 0; }).map(function (d) { return d[1]; }).join(' / '), (p.celulares || []).join(' / '), etapaNome(p.etapa || 'novo'), (p.etiquetas || []).join(' / '), p.proximo_contato || '', p.notas];
     });
     var csv = '﻿' + [cab].concat(linhas).map(function (r) { return r.map(function (c) { c = c === null || c === undefined ? '' : String(c); return /[;"\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(';'); }).join('\n');
     var a = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: 'crm-pessoas-' + new Date().toISOString().slice(0, 10) + '.csv' });
