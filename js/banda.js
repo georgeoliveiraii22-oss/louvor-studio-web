@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.34.3', [
+      'Criar banda: tocar o botão mais de uma vez não cria mais bandas repetidas.'
+    ]],
     ['1.34.1', [
       'Biblioteca: bandas novas ganham 7 dias grátis para ouvir e adicionar as multitracks. A tela mostra até quando vale.'
     ]],

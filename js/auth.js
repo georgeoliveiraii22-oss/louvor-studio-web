@@ -149,11 +149,14 @@
     var createP = U.panel('Criar banda', 'Plus',
       U.field(st.band, 'Nome da banda', function (v) { st.band = v; }, { max: 80 }),
       U.btn('Criar banda', null, function () {
-        if (!st.band.trim()) return;
+        if (!st.band.trim() || st.criando) return;
+        st.criando = true;   // um toque só: com a internet lenta, cada toque criava outra banda
         L.run(async function () {
-          var id = L.must(await sb.rpc('create_organization', { _name: st.band.trim() }));
-          if (window.LSAds) window.LSAds.bandaCriada();
-          await A.enterBand(id); L.toast('Banda criada. Você é o líder.');
+          try {
+            var id = L.must(await sb.rpc('create_organization', { _name: st.band.trim() }));
+            if (window.LSAds) window.LSAds.bandaCriada();
+            await A.enterBand(id); L.toast('Banda criada. Você é o líder.');
+          } finally { st.criando = false; }
         });
       }, { full: true }));
     var joinBtn = inviteFirst ? U.btn : U.btn2;
