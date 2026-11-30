@@ -5,6 +5,10 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.34.0', [
+      'Repertório › Enviar várias: escolha uma pasta, um .zip ou um .rar com muitas multitracks e o site cria todas as músicas de uma vez (cada pasta com faixas vira uma música). Agora também no celular, com .zip e .rar.',
+      'Editar música: as faixas também podem vir de um .zip, de um .rar ou de uma pasta. Elas saem de lá sozinhas e o nome da música é preenchido pelo nome da pasta.'
+    ]],
     ['1.33.9', [
       'Editar música › Apagar faixas…: marque as faixas (ou todas) e apague de uma vez. Sem nenhuma faixa, a música fica "sem multitrack".'
     ]],

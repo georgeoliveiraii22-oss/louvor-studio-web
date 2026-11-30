@@ -277,7 +277,7 @@
         ? (R.sel ? U.textBtn('Cancelar', function () { R.sel = null; L.render(); })
           : h('div', { class: 'row', style: { gap: '4px' } },
             U.btn2('Planilha', 'FileSpreadsheet', sheetMenu),
-            L.lotePossivel && L.lotePossivel() ? U.btn2('Enviar pasta', 'FolderUp', L.enviarPasta) : null,
+            U.btn2('Enviar várias', 'FolderUp', L.enviarVarias),
             S.projects.length ? U.iconBtn('ListChecks', 'Escolher músicas para apagar', function () { R.sel = {}; L.render(); }) : null,
             U.helpBtn('repertorio')))
         : U.helpBtn('repertorio')),
@@ -734,7 +734,7 @@
         e.cloud && cloudVisible(e).length ? h('div', { class: 'row' }, U.neon('AudioWaveform', true, ''), h('span', { class: 'hi' }, L.plural(cloudVisible(e).length, 'faixa na nuvem', 'faixas na nuvem'))) : null,
         cloudList.length ? h('div', { class: 'col', style: { gap: '6px' } }, cloudList) : null,
         cloudVisible(e).length > 1 ? U.btn2('Apagar faixas…', 'Trash2', function () { askDeleteTracks(e); }, { full: true, disabled: e.busy }) : null,
-        U.body(cloudList.length ? 'Toque em ⋯ numa faixa para renomear, trocar o arquivo ou apagar só ela. Dá para acrescentar mais (mesma taxa e duração das que já estão).' : 'Sem multitrack a música fica só com link, tom e BPM. Para ensaiar, envie as faixas separadas (até 24): MP3, M4A, WAV ou FLAC. O que não for MP3 de bitrate constante é convertido no aparelho.', 'var(--muted)', 12),
+        U.body(cloudList.length ? 'Toque em ⋯ numa faixa para renomear, trocar o arquivo ou apagar só ela. Dá para acrescentar mais (mesma taxa e duração das que já estão).' : 'Sem multitrack a música fica só com link, tom e BPM. Para ensaiar, envie as faixas separadas (até 24): MP3, M4A, WAV ou FLAC, soltas ou num .zip/.rar. O que não for MP3 de bitrate constante é convertido no aparelho.', 'var(--muted)', 12),
         dropZone(e, stemsList)),
       e.progress ? [U.body(e.progress[0], null, 13), h('div', { class: 'loading-bar' }, h('i', { style: { width: Math.round(e.progress[1] * 100) + '%' } }))] : null,
       saveBtn,
@@ -803,6 +803,7 @@
   });
 
   /** Confere e envia a multitrack (MP3 CBR), como o painel web: cadastra, envia, o servidor confere, vira faixa. */
+  L.uploadStems = function (org, pid, files, existing, p, say, leftover) { return uploadStems(org, pid, files, existing, p, say, leftover); };
   async function uploadStems(org, pid, files, existing, p, say, leftover) {
     if (existing + files.length > 24) throw new Error('O limite é de 24 faixas por música.');
     if (!window.crypto || !crypto.subtle) throw new Error('Este navegador não permite conferir os arquivos. Abra o site por https.');
@@ -1014,8 +1015,9 @@
   }
 
   /** Aceita arquivos escolhidos ou soltos: tira o que não é áudio, repetido ou passa de 12. */
-  function addStems(e, list) {
+  function addStems(e, list, pasta) {
     var files = Array.prototype.slice.call(list || []);
+    if (pasta || L.pacotes.temPacote(files)) { addFromPackages(e, files); return; }
     var notAudio = files.filter(function (f) { return !AUDIO_EXT.test(f.name) && !/^audio\//.test(f.type); });
     files = files.filter(function (f) { return notAudio.indexOf(f) < 0; });
     var msgs = [];
@@ -1029,6 +1031,47 @@
     });
     if (msgs.length) L.toast(msgs[0]);
     L.render();
+  }
+
+  /**
+   * Faixas de um .zip, de um .rar ou de uma pasta (js/pacotes.js): tira do pacote aqui no aparelho e põe na lista.
+   * Mais de 24: ficam as principais. Música sem nome ganha o da pasta ou do pacote ("Grato Sou - Get Worship.zip").
+   */
+  async function addFromPackages(e, files) {
+    var lido = null;
+    e.busy = true; e.progress = ['Abrindo…', 0]; L.render();
+    try {
+      lido = await L.pacotes.ler(files, function (m) { e.progress = [m, 0]; if (Ed === e) L.render(); });
+      var lista = lido.achados, msgs = lido.problemas.slice();
+      var ms = L.pacotes.musicas(lista.map(function (a) { return a.path; }));
+      if (ms.length > 1) {
+        msgs.push('Encontrei ' + ms.length + ' músicas aqui. Entraram só as faixas de “' + ms[0].titulo + '”. Para criar todas de uma vez, use Repertório › Enviar várias músicas.');
+        lista = ms[0].faixas.map(function (i) { return lido.achados[i]; });
+      }
+      var nomes = {};
+      cloudVisible(e).forEach(function (t) { nomes[L.norm(t.name)] = 1; });
+      e.stems.forEach(function (f) { nomes[L.norm(trimExt(f.name))] = 1; });
+      var rep = lista.filter(function (a) { return nomes[L.norm(trimExt(a.nome))]; });
+      if (rep.length) msgs.push('Já existe faixa com o nome de ' + rep.map(function (a) { return trimExt(a.nome); }).join(', ') + ' (ficaram de fora).');
+      lista = lista.filter(function (a) { return rep.indexOf(a) < 0; });
+      var c = L.pacotes.caber(lista, function (a) { return trimExt(a.nome); }, Math.max(0, 24 - cloudVisible(e).length - e.stems.length));
+      if (c.fora.length) msgs.push('O limite é de 24 faixas por música: ficaram de fora ' + c.fora.map(function (a) { return trimExt(a.nome); }).join(', ') + '.');
+      if (!lista.length && !msgs.length) msgs.push('Não encontrei faixas de áudio aí.');
+      var prontos = await lido.extrair(c.ficam, function (m, f) { e.progress = [m, f || 0]; if (Ed === e) L.render(); });
+      prontos.forEach(function (f) { e.stems.push(f); });
+      var temPasta = c.ficam.some(function (a) { return a.path.indexOf('/') >= 0; });
+      if (prontos.length && temPasta && ms[0] && !String(e.title || '').trim()) {
+        e.title = ms[0].titulo;
+        if (!String(e.artist || '').trim()) e.artist = ms[0].artista;
+      }
+      if (msgs.length) L.toast(msgs.join(' '));
+    } catch (x) {
+      L.toast(L.errorText(x));
+    } finally {
+      if (lido) lido.fechar();
+      e.busy = false; e.progress = null;
+      if (Ed === e) L.render();
+    }
   }
 
   /** Quadro que aceita arquivos arrastados (no computador) e traz o botão de escolher. */
@@ -1047,11 +1090,17 @@
     L.fill(zone,
       stemsList,
       U.btn2(e.stems.length ? 'Escolher mais faixas' : 'Escolher as faixas', 'Upload', function () {
-        var inp = h('input', { type: 'file', accept: '.mp3,.m4a,.wav,.flac,.aif,.aiff,.ogg,audio/*', multiple: true, style: { display: 'none' } });
+        var inp = h('input', { type: 'file', accept: L.pacotes.ACEITA, multiple: true, style: { display: 'none' } });
         inp.onchange = function () { addStems(e, inp.files); inp.remove(); };
         document.body.appendChild(inp); inp.click();
       }, { full: true, disabled: e.busy }),
-      h('div', { class: 'drophint' }, 'ou arraste os arquivos para cá'));
+      // Pasta inteira: o computador e o Chrome do Android deixam; o iPhone não.
+      'webkitdirectory' in document.createElement('input') ? U.btn2('Escolher uma pasta', 'FolderUp', function () {
+        var inp = h('input', { type: 'file', webkitdirectory: true, multiple: true, style: { display: 'none' } });
+        inp.onchange = function () { addStems(e, inp.files, true); inp.remove(); };
+        document.body.appendChild(inp); inp.click();
+      }, { full: true, disabled: e.busy }) : null,
+      h('div', { class: 'drophint' }, 'ou arraste os arquivos para cá (áudio, .zip ou .rar)'));
     return zone;
   }
 })();
