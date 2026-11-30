@@ -1,13 +1,14 @@
-// Louvor Studio (site) — Repertório › "Enviar uma pasta de músicas": o líder (ou quem cuida das músicas) escolhe uma
-// pasta no computador (ARTISTA › Música › faixas.mp3) e o site cria todas as músicas de uma vez na banda dele.
-// Mesmas regras do envio em lote do painel da Biblioteca (mobile/js/admin.js › enviarLote): MP3 de taxa fixa, mais de
-// 24 faixas ficam as principais, a duração é a da faixa mais longa, pula as músicas que já estão na banda com faixas,
-// e uma música que não subiu inteira é apagada para tentar de novo. Conta no espaço da banda (o banco confere o limite).
+// Louvor Studio (site) — Repertório › "Enviar várias músicas": o líder (ou quem cuida das músicas) escolhe uma pasta
+// (computador e Chrome do Android), um .zip ou um .rar com muitas multitracks, e o site cria todas as músicas de uma vez.
+// Mesmas regras dos apps (Android ui/ImportarScreen.kt, iPhone UI/ImportarView.swift; agrupar em js/pacotes.js):
+// cada pasta com faixas vira uma música, mais de 24 faixas ficam as principais, o que não é MP3 de taxa fixa é
+// convertido (o mesmo envio do Editar música), pula as músicas que já estão na banda com faixas, completa as que
+// estavam sem, e uma música que não subiu inteira é apagada para tentar de novo. Conta no espaço da banda.
 (function () {
   'use strict';
-  var L = window.L, S = L.S, h = L.h, ic = L.ic, U = L.ui, D = L.data, sb = L.sb;
+  var L = window.L, S = L.S, h = L.h, U = L.ui, D = L.data, sb = L.sb;
 
-  /** O computador deixa escolher uma pasta inteira (no celular, não). */
+  /** O computador deixa escolher uma pasta inteira. */
   L.lotePossivel = function () {
     var i = document.createElement('input');
     return 'webkitdirectory' in i && window.matchMedia && window.matchMedia('(pointer: fine)').matches;
@@ -41,11 +42,11 @@
   // Sem acento, pontuação nem espaços: "Moisés\Cântico" (a pasta não aceita "\") casa com "MoisésCântico".
   function so(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ''); }
   function chave(t, a) { return so(t) + '|' + so(a); }
-  L.lote = { bonito: bonito, caber24: caber24, prioridade: prioridade, conferir: function (fs) { conferir(fs); } };
+  L.lote = { bonito: bonito, caber24: caber24, prioridade: prioridade, conferir: function (fs) { return conferir(fs); } };
 
-  /** Abre a escolha da pasta. */
-  L.enviarPasta = function () {
-    var input = h('input', { type: 'file', multiple: true, webkitdirectory: true, style: { display: 'none' } });
+  function escolher(pasta) {
+    var input = h('input', pasta ? { type: 'file', multiple: true, webkitdirectory: true, style: { display: 'none' } }
+      : { type: 'file', multiple: true, accept: L.pacotes.ACEITA, style: { display: 'none' } });
     input.addEventListener('change', function () {
       var fs = Array.prototype.slice.call(input.files || []);
       input.remove();
@@ -53,53 +54,90 @@
     });
     document.body.appendChild(input);
     input.click();
+  }
+
+  /** Abre a escolha da pasta. */
+  L.enviarPasta = function () { escolher(true); };
+
+  /** Repertório › Enviar várias: uma pasta (computador e Chrome do Android) ou .zip/.rar (todos). */
+  L.enviarVarias = function () {
+    var podePasta = 'webkitdirectory' in document.createElement('input');
+    L.dialog({
+      title: 'Enviar várias músicas',
+      body: function () {
+        return [
+          U.body('Escolha ' + (podePasta ? 'uma pasta, ' : '') + 'um .zip ou um .rar com as suas multitracks. Cada pasta com faixas vira uma música: ARTISTA › Música › faixas, ou Música › faixas. Você confere a lista antes de enviar.', null, 14),
+          U.body('Até 24 faixas por música (com mais, ficam as principais). O que não for MP3 é convertido aqui. Músicas que já estão no repertório com multitrack ficam como estão; as que estavam sem ganham as faixas.', 'var(--muted)', 12)
+        ];
+      },
+      actions: function (close) {
+        return [h('button', { class: 'textbtn muted', onclick: close }, 'Cancelar'),
+          podePasta ? h('button', { class: 'textbtn', onclick: function () { close(); escolher(true); } }, 'Escolher pasta') : null,
+          h('button', { class: 'textbtn', onclick: function () { close(); escolher(false); } }, 'Escolher .zip ou .rar')];
+      }
+    });
   };
 
-  /** Agrupa os arquivos em músicas (…/ARTISTA/Música/faixa.mp3) e mostra o resumo antes de enviar. */
-  function conferir(files) {
-    var grupos = {}, ordem = [], outros = 0;
-    files.forEach(function (f) {
-      if (!/\.mp3$/i.test(f.name)) { if (!/^\.|desktop\.ini|thumbs\.db/i.test(f.name)) outros++; return; }
-      var p = String(f.webkitRelativePath || f.name).split('/');
-      if (p.length < 3) return;
-      var artista = bonito(p[p.length - 3]), musica = bonito(p[p.length - 2]), k = chave(musica, artista);
-      if (!grupos[k]) { grupos[k] = { titulo: musica, artista: artista, files: [], bytes: 0 }; ordem.push(k); }
-      grupos[k].files.push(f); grupos[k].bytes += f.size;
+  /** Agrupa os arquivos em músicas (js/pacotes.js: pastas, .zip e .rar) e mostra a lista antes de enviar. */
+  async function conferir(files) {
+    var dlg0 = L.dialog({ sticky: true, title: 'Lendo…', body: function () { return U.body('Abrindo os arquivos…', 'var(--muted)', 13); } });
+    var lido;
+    try { lido = await L.pacotes.ler(files); } catch (x) { dlg0.close(); L.toast(L.errorText(x)); return; }
+    dlg0.close();
+    var grupos = {}, ordem = [];
+    L.pacotes.musicas(lido.achados.map(function (a) { return a.path; })).forEach(function (m) {
+      var k = chave(m.titulo, m.artista);
+      if (!grupos[k]) { grupos[k] = { titulo: m.titulo, artista: m.artista, itens: [], bytes: 0 }; ordem.push(k); }
+      m.faixas.forEach(function (i) { var a = lido.achados[i]; grupos[k].itens.push(a); grupos[k].bytes += a.size || 0; });
     });
     if (!ordem.length) {
-      L.toast('Não encontrei músicas. A pasta precisa ter ARTISTA › Música › faixas em MP3.');
+      lido.fechar();
+      L.toast(lido.problemas[0] || 'Não encontrei músicas. Escolha a pasta (ou o .zip/.rar) que tem as pastas das músicas com as faixas de áudio dentro.');
       return;
     }
     var ja = {}, semFaixa = {};
     S.projects.forEach(function (p) { if ((S.tracksIdx[p.id] || []).length) ja[chave(p.song_title, p.artist)] = true; else semFaixa[chave(p.song_title, p.artist)] = true; });
     var novas = ordem.filter(function (k) { return !ja[k]; });
-    var completar = novas.filter(function (k) { return semFaixa[k]; }).length;
-    var bytes = novas.reduce(function (a, k) { return a + grupos[k].bytes; }, 0);
+    var marcadas = {};
+    novas.forEach(function (k) { marcadas[k] = true; });
     var limite = Number(S.current.org.storage_limit_bytes || 0), livre = Math.max(0, limite - Number(S.storageUsed || 0));
-    var cabe = !limite || bytes <= livre;
-    L.dialog({
-      title: 'Enviar ' + L.plural(novas.length, 'música', 'músicas'),
+    var dlg = L.dialog({
+      title: L.plural(ordem.length, 'música encontrada', 'músicas encontradas'),
       body: function () {
+        var sel = novas.filter(function (k) { return marcadas[k]; });
+        var bytes = sel.reduce(function (a, k) { return a + grupos[k].bytes; }, 0);
         return [
-          U.body(L.plural(ordem.length, 'música encontrada', 'músicas encontradas') + (ordem.length - novas.length ? ' · ' + (ordem.length - novas.length) + ' já estão no repertório (ficam como estão)' : '') + '.', null, 14),
-          completar ? U.body(L.plural(completar, 'música do repertório que estava sem multitrack ganha', 'músicas do repertório que estavam sem multitrack ganham') + ' as faixas (o nome, a escala e o resto ficam como estão)' + (novas.length > completar ? '; ' + L.plural(novas.length - completar, 'é nova', 'são novas') : '') + '.', null, 13) : null,
-          U.keyValue('Tamanho das novas', L.bytes(bytes)),
+          U.body('Confira os nomes e desmarque o que não quiser enviar. Depois dá para mudar nome, tom e o resto em Editar música.', 'var(--muted)', 13),
+          lido.problemas.map(function (m) { return U.body(m, 'var(--warn)', 12); }),
+          lido.outros ? U.body(L.plural(lido.outros, 'arquivo que não é áudio fica', 'arquivos que não são áudio ficam') + ' de fora.', 'var(--muted)', 12) : null,
+          h('div', { class: 'lotelista', style: { display: 'grid', gap: '2px', maxHeight: '45vh', overflow: 'auto', margin: '6px 0' } }, ordem.map(function (k) {
+            var g = grupos[k], tem = !!ja[k];
+            var estado = tem ? 'já está no repertório com multitrack' : semFaixa[k] ? 'está no repertório sem multitrack: ganha as faixas' : 'nova';
+            return h('label', { class: 'row', style: { minHeight: '48px', gap: '10px', cursor: tem ? 'default' : 'pointer', opacity: tem ? 0.6 : 1 } },
+              h('input', { type: 'checkbox', checked: !tem && !!marcadas[k], disabled: tem, style: { width: '20px', height: '20px', flex: 'none' },
+                onchange: function (ev) { marcadas[k] = ev.target.checked; dlg.rebuild(); } }),
+              h('div', { class: 'grow', style: { minWidth: 0 } },
+                h('div', { class: 'hi semi ell' }, g.titulo),
+                h('div', { class: 'muted small' }, [g.artista || null, L.plural(g.itens.length, 'faixa', 'faixas') + (g.itens.length > 24 ? ' (ficam 24)' : ''), L.bytes(g.bytes), estado].filter(Boolean).join(' · '))));
+          })),
+          U.keyValue('Para enviar', L.plural(sel.length, 'música', 'músicas') + ' · ' + L.bytes(bytes)),
           limite ? U.keyValue('Espaço livre da banda', L.bytes(livre)) : null,
-          !cabe ? U.body('Não cabe tudo no espaço da banda: o envio vai até onde couber. Para caber todas, aumente o plano em Banda › Plano.', 'var(--warn)', 13) : null,
-          outros ? U.body(L.plural(outros, 'arquivo que não é MP3 fica', 'arquivos que não são MP3 ficam') + ' de fora.', 'var(--muted)', 12) : null,
-          U.body('Deixe esta página aberta até terminar. Dá para parar e escolher a mesma pasta depois: o que já subiu é pulado.', 'var(--muted)', 12)
+          limite && bytes > livre ? U.body('Pode não caber tudo no espaço da banda: o envio vai até onde couber (WAV fica menor depois de convertido para MP3).', 'var(--warn)', 12) : null,
+          U.body('Deixe esta página aberta até terminar. Dá para parar e escolher de novo depois: o que já subiu é pulado.', 'var(--muted)', 12)
         ];
       },
       actions: function (close) {
-        return [h('button', { class: 'textbtn muted', onclick: close }, 'Cancelar'),
-          h('button', { class: 'textbtn', disabled: !novas.length, onclick: function () { close(); enviar(grupos, novas); } }, 'Enviar')];
+        var n = novas.filter(function (k) { return marcadas[k]; }).length;
+        return [h('button', { class: 'textbtn muted', onclick: function () { close(); lido.fechar(); } }, 'Cancelar'),
+          h('button', { class: 'textbtn', disabled: !n, onclick: function () { close(); enviar(grupos, novas.filter(function (k) { return marcadas[k]; }), lido); } }, n ? 'Enviar ' + n : 'Enviar')];
       }
     });
+    return dlg;
   }
 
-  async function enviar(grupos, ordem) {
+  async function enviar(grupos, ordem, lido) {
     var org = S.current.org.id, me = L.uid();
-    var E = { i: 0, total: ordem.length, msg: 'Começando…', frac: 0, falhas: [], cortes: [], parar: false, feitas: 0, fim: false };
+    var E = { msg: 'Começando…', frac: 0, falhas: [], cortes: [], parar: false, feitas: 0, fim: false };
     var dlg = L.dialog({
       sticky: true, title: 'Enviando as músicas',
       body: function () {
@@ -124,51 +162,34 @@
     (ex.data || []).forEach(function (p) { existentes[chave(p.song_title, p.artist)] = p; });
     for (var i = 0; i < ordem.length && !E.parar; i++) {
       var g = grupos[ordem[i]], antes = existentes[ordem[i]];
-      var rotulo = 'Música ' + (i + 1) + ' de ' + ordem.length + ': ' + g.titulo + ' · ' + g.artista;
+      var rotulo = 'Música ' + (i + 1) + ' de ' + ordem.length + ': ' + g.titulo + (g.artista ? ' · ' + g.artista : '');
       if (antes && antes.tracks && antes.tracks.length) continue;
       var pid = antes ? antes.id : null, criei = false;
       try {
-        g.files.sort(function (a, b) { return a.name.localeCompare(b.name, 'pt-BR', { numeric: true }); });
-        var cabe = caber24(g.files);
-        if (cabe.fora.length) { g.files = cabe.ficam; E.cortes.push(g.titulo + ': ficaram de fora ' + cabe.fora.map(function (f) { return f.name.replace(/\.[^.]+$/, ''); }).join(', ')); }
-        E.msg = rotulo + ' — conferindo as faixas'; E.frac = i / ordem.length; pintar();
-        var itens = [];
-        for (var j = 0; j < g.files.length; j++) {
-          var buf = await g.files[j].arrayBuffer(), sc = Mp3Scan.scanMp3(new Uint8Array(buf));
-          if (!sc.isCBR || !sc.expectedPcmFrames) throw new Error(g.files[j].name + ' não é MP3 de taxa fixa');
-          itens.push({ f: g.files[j], buf: buf, scan: sc });
-        }
-        var sr = itens[0].scan.sampleRate;
-        if (itens.some(function (x) { return x.scan.sampleRate !== sr; })) throw new Error('faixas com taxas de amostragem diferentes');
-        var max = Math.max.apply(null, itens.map(function (x) { return x.scan.expectedPcmFrames; }));
-        var row = { song_title: g.titulo, name: g.titulo, artist: g.artista, session_duration_ms: Math.max(1, Math.round(max / sr * 1000)), sample_rate: sr };
-        if (pid) {   // música do repertório sem faixas: só a duração e a taxa; o nome e o artista ficam os dela
-          var up = await sb.from('projects').update({ session_duration_ms: row.session_duration_ms, sample_rate: sr }).eq('id', pid);
-          if (up.error) throw up.error;
-        }
-        else {
-          var ins = await sb.from('projects').insert(Object.assign({ org_id: org, created_by: me }, row)).select('id').single();
+        g.itens.sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }); });
+        var cabe = L.pacotes.caber(g.itens, function (a) { return a.nome.replace(/\.[^.]+$/, ''); });
+        if (cabe.fora.length) E.cortes.push(g.titulo + ': ficaram de fora ' + cabe.fora.map(function (a) { return a.nome.replace(/\.[^.]+$/, ''); }).join(', '));
+        E.msg = rotulo + ' — tirando as faixas'; E.frac = i / ordem.length; pintar();
+        var files = await lido.extrair(cabe.ficam, function (m) { E.msg = rotulo + ' — ' + m; pintar(); });
+        if (!pid) {
+          var ins = await sb.from('projects').insert({ org_id: org, created_by: me, song_title: g.titulo, name: g.titulo, artist: g.artista || null }).select('id').single();
           if (ins.error) throw ins.error;
           pid = ins.data.id; criei = true;
         }
-        for (var t = 0; t < itens.length; t++) {
-          var it = itens[t];
-          E.msg = rotulo + ' — faixa ' + (t + 1) + ' de ' + itens.length; E.frac = (i + t / itens.length) / ordem.length; pintar();
-          var fileId = crypto.randomUUID(), key = org + '/' + pid + '/stems/' + fileId + '.mp3';
-          var hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', it.buf))).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
-          await Nuvem.uploadAudio(sb, { id: fileId, org_id: org, project_id: pid, object_key: key, size_bytes: it.buf.byteLength, checksum_sha256: hash, mime: 'audio/mpeg', uploaded_by: me }, new Blob([it.buf], { type: 'audio/mpeg' }));
-          var tr = await sb.from('tracks').insert({ project_id: pid, name: it.f.name.replace(/\.[^.]+$/, '').slice(0, 60), type: 'stem', source_file_id: fileId, sort_order: t });
-          if (tr.error) throw tr.error;
-        }
+        // O mesmo envio do Editar música: converte o que não é MP3 de taxa fixa e acerta a duração pela faixa mais longa.
+        await L.uploadStems(org, pid, files, 0, null, function (m, f) {
+          E.msg = rotulo + ' — ' + m; E.frac = (i + (f || 0)) / ordem.length; pintar();
+        });
         E.feitas++;
       } catch (e) {
         var m = e && e.message || String(e);
-        if (/limite de armazenamento/i.test(m)) m = 'não coube no espaço da banda';
-        E.falhas.push(g.titulo + ' · ' + g.artista + ': ' + m);
+        if (/limite de armazenamento|espaço/i.test(m)) m = 'não coube no espaço da banda';
+        E.falhas.push(g.titulo + (g.artista ? ' · ' + g.artista : '') + ': ' + m);
         if (criei && pid) { try { await sb.from('projects').delete().eq('id', pid); if (Nuvem.emptyTrash) Nuvem.emptyTrash(sb); } catch (x) { /* fica para a próxima */ } }
         if (/espaço da banda/.test(m)) break;   // sem espaço: não adianta tentar as próximas
       }
     }
+    lido.fechar();
     E.fim = true; E.frac = 1;
     E.msg = (E.parar ? 'Parado. ' : 'Pronto. ') + L.plural(E.feitas, 'música enviada', 'músicas enviadas') + (E.falhas.length ? ', ' + E.falhas.length + ' com problema (veja abaixo)' : '') + '.';
     pintar();

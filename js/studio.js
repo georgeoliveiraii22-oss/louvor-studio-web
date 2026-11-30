@@ -221,7 +221,7 @@
     if (P >= until) P = 0;
     var when = ctx.currentTime + 0.08;
     targets().forEach(function (t) { scheduleOne(t, P, when, until); });
-    st.playing = true; st.t0 = when; st.pos0 = P; st.pos = P;
+    st.playing = true; st.free = false; st.t0 = when; st.pos0 = P; st.pos = P;
     keepAwake(true);
     cancelAnimationFrame(st.raf);
     tick();
@@ -613,7 +613,10 @@
     var hd = st.ui.head;
     if (!hd) return;
     var x = xOf(st.pos), w = viewW();
-    if (st.playing && (x < 0 || x > w * 0.92)) { st.view0 = st.pos - visibleSec() * 0.1; clampView(); requestDraw(); x = xOf(st.pos); }
+    // Quem arrastou a tela para olhar outro ponto fica livre: a tela só volta a acompanhar quando o cursor
+    // aparece de novo na tela, ao tocar de novo ou ao tocar num ponto da música.
+    if (st.free && x >= 0 && x <= w * 0.92) st.free = false;
+    if (st.playing && !st.free && (x < 0 || x > w * 0.92)) { st.view0 = st.pos - visibleSec() * 0.1; clampView(); requestDraw(); x = xOf(st.pos); }
     hd.style.display = x < -1 || x > w + 1 ? 'none' : '';
     hd.style.left = x + 'px';
   }
@@ -1027,7 +1030,7 @@
 
     // Todas as partes: toque para escolher.
     if (list.length) {
-      out.push(h('div', { class: 'hscroll autolist', style: { width: '100%' } }, list.map(function (sc) {
+      out.push(h('div', { class: 'partlist' }, list.map(function (sc) {
         return h('button', { class: 'partchip' + (sel && sel.id === sc.id ? ' on' : ''), style: { borderColor: sc.color, cursor: 'pointer' }, onclick: function () { choosePart(sc.id, true); } },
           h('span', { style: { width: '8px', height: '8px', borderRadius: '50%', background: sc.color } }), sc.name,
           h('span', { class: 'muted mono', style: { fontWeight: 500 } }, L.clock(sc.start)));
@@ -1243,7 +1246,7 @@
         var ps = Object.keys(ptrs).map(function (k) { return ptrs[k]; });
         var cx = (ps[0].x + ps[1].x) / 2 - area.getBoundingClientRect().left;
         st.zoom = Math.max(1, Math.min(maxZoom(), pinch.z0 * Math.abs(ps[0].x - ps[1].x) / pinch.d0));
-        st.view0 = pinch.t - cx / pps();
+        st.view0 = pinch.t - cx / pps(); st.free = true;
         clampView(); requestDraw();
         return;
       }
@@ -1256,7 +1259,7 @@
       }
       var t = Math.max(0, Math.min(sessionEnd(), tAtX(x)));
       if (g.kind === 'pan') {
-        st.view0 = g.view0 - (ev.clientX - g.cx0) / pps();
+        st.view0 = g.view0 - (ev.clientX - g.cx0) / pps(); st.free = true;
         clampView(); requestDraw();
         return;
       }
@@ -1349,7 +1352,7 @@
     area.addEventListener('wheel', function (ev) {
       if (ev.ctrlKey || ev.metaKey) { ev.preventDefault(); zoomTo(st.zoom * Math.exp(-ev.deltaY * 0.0025), rel(ev)); return; }
       var dx = ev.shiftKey ? ev.deltaY : ev.deltaX;
-      if (Math.abs(dx) > Math.abs(ev.shiftKey ? 0 : ev.deltaY) || ev.shiftKey) { ev.preventDefault(); st.view0 += dx / pps(); clampView(); requestDraw(); }
+      if (Math.abs(dx) > Math.abs(ev.shiftKey ? 0 : ev.deltaY) || ev.shiftKey) { ev.preventDefault(); st.view0 += dx / pps(); st.free = true; clampView(); requestDraw(); }
     }, { passive: false });
   }
 

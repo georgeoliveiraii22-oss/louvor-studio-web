@@ -5,8 +5,26 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
-    ['1.33.5', [
+    ['1.34.1', [
       'Biblioteca: bandas novas ganham 7 dias grátis para ouvir e adicionar as multitracks. A tela mostra até quando vale.'
+    ]],
+    ['1.34.0', [
+      'Repertório › Enviar várias: escolha uma pasta, um .zip ou um .rar com muitas multitracks e o site cria todas as músicas de uma vez (cada pasta com faixas vira uma música). Agora também no celular, com .zip e .rar.',
+      'Editar música: as faixas também podem vir de um .zip, de um .rar ou de uma pasta. Elas saem de lá sozinhas e o nome da música é preenchido pelo nome da pasta.'
+    ]],
+    ['1.33.9', [
+      'Editar música › Apagar faixas…: marque as faixas (ou todas) e apague de uma vez. Sem nenhuma faixa, a música fica "sem multitrack".'
+    ]],
+    ['1.33.8', [
+      'Estúdio: a lista das partes agora quebra em várias linhas, então dá para ver e escolher todas (antes as do fim ficavam escondidas).',
+      'Estúdio: tocando, dá para arrastar a linha do tempo para olhar outro ponto sem a tela voltar sozinha para o cursor. Ela volta a acompanhar quando o cursor aparece de novo na tela ou quando você toca de novo.'
+    ]],
+    ['1.33.6', [
+      'LS Live 1.2.2: no Mac, as músicas agora baixam em primeiro plano, 6 faixas ao mesmo tempo, com o progresso a cada lote (antes ficava parado em "0 de N").'
+    ]],
+    ['1.33.5', [
+      'LS Live 1.2.1: no Mac, baixar as músicas ficava parado em "Baixando 0 de N". Agora baixa, mostra quantos MB já vieram e, se der erro, diz o motivo.',
+      'LS Live: montar uma escala com um projeto já aberto põe as músicas no fim dele (com o mesmo espaço entre as músicas e a numeração seguindo), em vez de abrir outra aba. Dá para juntar 2 ou 3 escalas no mesmo projeto.'
     ]],
     ['1.33.4', [
       'Página de entrada: título da abertura em 3 linhas e os tracinhos embaixo trocam de cena com um toque.'
