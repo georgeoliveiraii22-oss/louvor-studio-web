@@ -1835,3 +1835,32 @@ textarea.crm-in { resize: vertical; line-height: 1.45; }
 .crm-disp.d-android { background: rgba(52, 211, 153, 0.14); color: var(--ok); }
 .crm-disp.d-ios { background: var(--accent-soft); color: var(--accent-text); }
 .crm-disp.vazio { color: var(--muted); font-weight: 500; }
+
+/* Aviso "Já disponível para iPhone" (js/aviso-app.js): cartão discreto no canto, uma vez por aparelho. */
+.appaviso { position: fixed; z-index: 90; left: 12px; right: 12px; bottom: calc(var(--safe-b) + 12px); max-width: 400px; margin: 0 auto;
+  background: var(--menu, var(--panel)); color: var(--text); border: 1px solid var(--line); border-radius: 20px; padding: 18px 18px 10px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.38); font-family: var(--sans); animation: aa-in 320ms var(--ease-out) both; }
+body:has(.view.with-nav) .appaviso { bottom: calc(var(--nav-h) + var(--safe-b) + 12px); }
+@media (min-width: 1024px) { .appaviso, body:has(.view.with-nav) .appaviso { left: auto; right: 24px; bottom: 24px; width: 380px; } }
+.appaviso.saindo { animation: aa-out 200ms ease-in both; }
+@keyframes aa-in { from { opacity: 0; transform: translateY(16px) scale(0.98); } }
+@keyframes aa-out { to { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .appaviso, .appaviso.saindo { animation: none; } }
+.appaviso .aa-x { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 18px; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.appaviso .aa-x:hover { background: var(--hover-1); color: var(--hi); }
+.appaviso .aa-top { display: flex; gap: 12px; align-items: center; padding-right: 28px; }
+.appaviso .aa-icone { border-radius: 11px; flex: none; }
+.appaviso h2 { margin: 0 0 2px; font-size: 17px; line-height: 1.25; color: var(--hi); font-weight: 650; }
+.appaviso .aa-top p { margin: 0; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+.appaviso .aa-selos { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 12px; }
+.appaviso .aa-selos span { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 4px 9px; border-radius: 999px; background: var(--control); color: var(--muted); }
+.appaviso .aa-selos span.on { color: var(--hi); }
+.appaviso .aa-selos span.on svg { color: #08A9F5; }
+.appaviso .aa-baixar { display: flex; width: 100%; justify-content: center; align-items: center; gap: 8px; min-height: 48px; border-radius: 14px; background: #08A9F5; color: #fff; font-weight: 600; font-size: 16px; text-decoration: none; }
+.appaviso .aa-nota { margin: 0 0 4px; font-size: 13.5px; color: var(--muted); }
+.appaviso .aa-nota a { color: #08A9F5; font-weight: 600; }
+.appaviso .aa-qr { display: flex; gap: 14px; align-items: center; }
+.appaviso .aa-qr img { border-radius: 10px; background: #fff; padding: 4px; flex: none; }
+.appaviso .aa-qr p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.appaviso .aa-qr b { color: var(--hi); }
+.appaviso .aa-agora { display: block; margin: 6px auto 0; font-size: 14px; padding: 8px 12px; }

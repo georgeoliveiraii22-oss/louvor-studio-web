@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.35.0', [
+      'O app do Louvor Studio já está na App Store para iPhone. O site mostra um aviso com o link (no computador, um QR code para apontar a câmera do iPhone).'
+    ]],
     ['1.34.3', [
       'Criar banda: tocar o botão mais de uma vez não cria mais bandas repetidas.'
     ]],
