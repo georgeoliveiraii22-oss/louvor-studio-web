@@ -419,6 +419,8 @@
           try { var j = await res.error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* sem corpo */ }
         }
         if (msg || !res.data || !/^https:\/\//.test(res.data.url || '')) throw new Error(msg || 'Não foi possível abrir a cobrança.');
+        // quem pediu para saber (pop-up) registra antes de sair da página; no máximo 1,5 s de espera
+        if (opts.aoCriarCobranca) await Promise.race([opts.aoCriarCobranca(selBanda.value), new Promise(function (ok) { setTimeout(ok, 1500); })]);
         location.href = res.data.url;
       } catch (e) {
         erro.textContent = e.message;

@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.38.0', [
+      'Melhorias internas no painel da equipe.'
+    ]],
     ['1.37.0', [
       'Conversas: os links nas mensagens agora abrem ao tocar.',
       'Plano Banda: o líder assina direto pelo site, informando só o nome e o CPF ou CNPJ.'

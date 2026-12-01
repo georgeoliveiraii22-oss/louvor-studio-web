@@ -84,7 +84,7 @@
 
   // ------------------------------------------------------------------ Carregar
   var deHash = (location.hash || '').replace('#', '');
-  if (['geral', 'pessoas', 'bandas', 'acompanhar', 'comunicar'].indexOf(deHash) >= 0) C.aba = deHash;
+  if (['geral', 'pessoas', 'bandas', 'acompanhar', 'comunicar', 'popup'].indexOf(deHash) >= 0) C.aba = deHash;
   async function load() {
     var s = await sb.auth.getSession();
     if (!s.data.session) { msg('Entre no site primeiro', 'O CRM usa o mesmo login do Louvor Studio. Entre com a sua conta e volte para esta página.', ['Abrir o Louvor Studio', '../../']); return; }
@@ -108,16 +108,19 @@
     C.emails = hl.error ? [] : (hl.data || []);
     var av = await sb.rpc('admin_avisos_lista');
     C.avisos = av.error ? [] : (av.data || []);
+    var of = await sb.rpc('admin_oferta');
+    C.oferta = of.error ? null : of.data;
+    C.ofertaErro = of.error ? (/admin_oferta/.test(of.error.message) ? 'Falta rodar a migração 0060 (números do pop-up) no Supabase, no SQL Editor.' : of.error.message) : null;
     render();
   }
 
   // ------------------------------------------------------------------ Tela
   function render() {
-    var abas = [['geral', 'Visão geral'], ['pessoas', 'Pessoas'], ['bandas', 'Bandas'], ['acompanhar', 'Acompanhar'], ['comunicar', 'Comunicar']];
+    var abas = [['geral', 'Visão geral'], ['pessoas', 'Pessoas'], ['bandas', 'Bandas'], ['acompanhar', 'Acompanhar'], ['comunicar', 'Comunicar'], ['popup', 'Pop-up']];
     var pend = C.pessoas ? listasAcompanhar().reduce(function (a, l) { return a + l.itens.length; }, 0) : 0;
     var corpo = C.erro ? h('div', { class: 'crm-vazio' }, h('div', { class: 'semi hi' }, 'Não deu para carregar o CRM'), h('div', { class: 'muted' }, C.erro))
       : !C.pessoas ? h('div', { class: 'crm-esqueleto' }, [1, 2, 3, 4].map(function () { return h('div'); }))
-      : C.aba === 'geral' ? visaoGeral() : C.aba === 'pessoas' ? pessoasView() : C.aba === 'bandas' ? bandasView() : C.aba === 'comunicar' ? comunicarView() : acompanharView();
+      : C.aba === 'geral' ? visaoGeral() : C.aba === 'pessoas' ? pessoasView() : C.aba === 'bandas' ? bandasView() : C.aba === 'comunicar' ? comunicarView() : C.aba === 'popup' ? popupView() : acompanharView();
     root.replaceChildren(
       h('header', { class: 'adm-top' }, h('div', { class: 'wrap' },
         h('span', { class: 'logo', html: icon('lines', 20) }),
@@ -133,6 +136,63 @@
   }
 
   // ------------------------------------------------------------------ Visão geral
+  // ------------------------------------------------------------------ Pop-up do plano Banda (0060)
+  var OF_FILTROS = [['todos', 'Todos'], ['quis', 'Quiseram assinar'], ['cobranca', 'Cobrança sem pagar'], ['pagou', 'Pagaram'], ['nao', 'Só "Agora não"']];
+  function ofCasa(x, f) {
+    if (f === 'quis') return x.assinar > 0 && !x.pagou;
+    if (f === 'cobranca') return x.cobranca > 0 && !x.pagou;
+    if (f === 'pagou') return !!x.pagou;
+    if (f === 'nao') return x.agora_nao > 0 && !x.assinar;
+    return true;
+  }
+  function popupView() {
+    if (C.ofertaErro || !C.oferta) return [h('div', { class: 'crm-aviso' }, C.ofertaErro || 'Sem dados do pop-up.')];
+    var L2 = C.oferta.pessoas || [];
+    function conta(f) { return L2.filter(f).length; }
+    var viram = L2.filter(function (x) { return x.viu > 0 || x.assinar > 0 || x.agora_nao > 0; }).length;
+    var quis = conta(function (x) { return x.assinar > 0; }), cob = conta(function (x) { return x.cobranca > 0; });
+    var pagou = conta(function (x) { return x.pagou; }), nao = conta(function (x) { return x.agora_nao > 0 && !x.assinar; });
+    var vezes = L2.reduce(function (a, x) { return a + x.viu; }, 0);
+    function kpi(k, v, sub) { return h('div', { class: 'crm-kpi' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v), h('div', { class: 'muted small' }, sub)); }
+    var passos = [['Viram o pop-up', viram], ['Tocaram em Assinar agora', quis], ['Geraram a cobrança', cob], ['Pagaram', pagou]];
+    var filtro = C.ofFiltro || 'todos';
+    var lista = L2.filter(function (x) { return ofCasa(x, filtro); });
+    return [
+      h('div', { class: 'muted small' }, C.oferta.desde ? 'Contando desde ' + data(C.oferta.desde) + '. O que aconteceu antes não foi registrado. Cada líder conta uma vez em cada banda.'
+        : 'Ainda não há registros. Os números aparecem quando um líder vir o pop-up.'),
+      h('section', { class: 'crm-kpis' },
+        kpi('Viram', num(viram), num(vezes) + (vezes === 1 ? ' vez no total' : ' vezes no total')),
+        kpi('Tocaram em Assinar', num(quis), pct(quis, viram) + '% de quem viu'),
+        kpi('Geraram cobrança', num(cob), pct(cob, quis) + '% de quem tocou em Assinar'),
+        kpi('Pagaram', num(pagou), pct(pagou, viram) + '% de quem viu'),
+        kpi('Só "Agora não"', num(nao), pct(nao, viram) + '% de quem viu')),
+      h('section', { class: 'crm-painel' },
+        h('div', { class: 'crm-tit' }, h('h2', null, 'Do pop-up ao pagamento'), h('span', { class: 'muted small' }, '"Pagou" = a banda viu o pop-up e hoje está paga e em dia')),
+        h('div', { class: 'crm-funil' }, passos.map(function (p, i) {
+          return h('div', { class: 'crm-passo' },
+            h('div', { class: 'row', style: { justifyContent: 'space-between', gap: '8px' } }, h('span', null, p[0]),
+              h('span', { class: 'tab' }, h('b', { class: 'hi' }, num(p[1])), h('span', { class: 'muted' }, ' · ' + pct(p[1], viram) + '%' + (i ? ' · ' + pct(p[1], passos[i - 1][1]) + '% do passo anterior' : '')))),
+            h('div', { class: 'crm-trilho' }, h('i', { style: { width: Math.max(p[1] ? 1.5 : 0, pct(p[1], viram)) + '%' } })));
+        }))),
+      h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } }, OF_FILTROS.map(function (f) {
+        return h('button', { class: 'chiptog' + (filtro === f[0] ? ' on' : ''), 'aria-pressed': String(filtro === f[0]), onclick: function () { C.ofFiltro = f[0]; render(); } },
+          f[1] + ' (' + conta(function (x) { return ofCasa(x, f[0]); }) + ')');
+      })),
+      lista.length ? h('div', { class: 'crm-tabela crm-oferta' },
+        h('div', { class: 'crm-th' }, h('span', null, 'Líder e banda'), h('span', null, 'Até onde foi'), h('span', null, 'Viu'), h('span', null, 'Última vez')),
+        lista.map(function (x) {
+          var ate = x.pagou ? ['Pagou', 'var(--ok)'] : x.cobranca ? ['Gerou cobrança, falta pagar', 'var(--warn)'] : x.assinar ? ['Tocou em Assinar', 'var(--accent-text)']
+            : x.agora_nao ? ['Agora não', 'var(--muted)'] : ['Só viu', 'var(--muted)'];
+          function abrir() { if (C.pessoas.some(function (p) { return p.id === x.user_id; })) abrirFicha(x.user_id); }
+          return h('div', { class: 'crm-tr crm-click', tabindex: '0', role: 'button', onclick: abrir, onkeydown: function (e) { if (e.key === 'Enter') abrir(); } },
+            h('span', { class: 'crm-quem' }, h('span', { class: 'semi hi ell' }, x.nome), h('span', { class: 'muted small ell' }, x.banda + ' · ' + x.email)),
+            h('span', { class: 'semi small', style: { color: ate[1] } }, ate[0]),
+            h('span', { class: 'tab' }, x.viu + (x.viu === 1 ? ' vez' : ' vezes')),
+            h('span', { class: 'muted small' }, haDias(x.ultimo)));
+        })) : h('div', { class: 'crm-vazio' }, h('div', { class: 'muted' }, 'Ninguém neste filtro ainda.'))
+    ];
+  }
+
   function visaoGeral() {
     var r = C.resumo, P = C.pessoas;
     var cont = {}; SAUDE.forEach(function (s) { cont[s[0]] = 0; });

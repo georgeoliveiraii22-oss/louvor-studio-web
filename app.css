@@ -1917,3 +1917,8 @@ body:has(.view.with-nav) .appaviso { bottom: calc(var(--nav-h) + var(--safe-b) +
 .of-mes { font-size: 14px; color: var(--text); }
 .of-nota { margin-top: 2px; font-size: 12.5px; color: var(--muted); }
 .dialog .of-assinar { min-height: 48px; padding: 0 22px; font-size: 15.5px; }
+
+/* CRM › Pop-up. */
+.crm-oferta .crm-th, .crm-oferta .crm-tr { grid-template-columns: minmax(0, 1fr) auto; }
+.crm-oferta .crm-th { display: none; }
+@media (min-width: 760px) { .crm-oferta .crm-th, .crm-oferta .crm-tr { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 0.6fr) minmax(0, 0.8fr); } .crm-oferta .crm-th { display: grid; } }

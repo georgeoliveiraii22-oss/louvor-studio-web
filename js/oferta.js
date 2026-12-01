@@ -41,9 +41,17 @@
     return h('li', null, h('span', { class: 'of-ok' }, ic('Check', 15)), h('span', null, h('b', null, texto), detalhe ? ' ' + detalhe : null));
   }
 
+  /** Número para o CRM (0060). Sem a migração ou sem internet, o pop-up segue igual. */
+  function registrar(orgId, evento) {
+    if (previa) return Promise.resolve();
+    try { return Promise.resolve(L.sb.rpc('oferta_evento', { _org: orgId, _evento: evento })).then(function () {}, function () {}); }
+    catch (e) { return Promise.resolve(); }
+  }
+
   function mostrar() {
     mostrou = true;
     var nome = primeiroNome(), org = S.current.org;
+    registrar(org.id, 'viu');
     L.dialog({
       sticky: true,   // tocar fora não fecha: a escolha é pelos botões
       title: h('div', { class: 'of-topo' },
@@ -63,11 +71,12 @@
       },
       actions: function (close) {
         return [
-          h('button', { class: 'textbtn muted of-nao', onclick: function () { if (!previa) adiar(); close(); } }, 'Agora não'),
+          h('button', { class: 'textbtn muted of-nao', onclick: function () { if (!previa) adiar(); registrar(org.id, 'agora_nao'); close(); } }, 'Agora não'),
           h('button', { class: 'btn of-assinar', onclick: function () {
-            if (!previa) adiar(); close();
+            if (!previa) adiar(); registrar(org.id, 'assinar'); close();
             // a janela de assinatura abre depois que esta fecha (o fechar usa o "voltar" do navegador)
-            setTimeout(function () { window.LSPlanos.assinar('banda', 'mensal', 0, false, { simples: true, org: org.id, previa: previa }); }, 250);
+            setTimeout(function () { window.LSPlanos.assinar('banda', 'mensal', 0, false, { simples: true, org: org.id, previa: previa,
+              aoCriarCobranca: function (orgId) { return registrar(orgId, 'cobranca'); } }); }, 250);
           } }, 'Assinar agora')];
       }
     });
