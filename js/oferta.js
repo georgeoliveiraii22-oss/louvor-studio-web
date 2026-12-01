@@ -2,8 +2,9 @@
 // Quem vê: o LÍDER de banda no plano Grátis (só o líder assina) que (a) já adicionou alguma música, ou (b) já tem
 // mais gente na banda, ou (c) criou a conta nos últimos 7 dias. Quem já gerou uma cobrança ('aguardando') não vê:
 // assinar de novo trocaria a assinatura dele.
-// Quando: no Início, com a tela livre (espera o recado, o aviso do iPhone e o aviso de cookies), nunca nos primeiros
-// 10 minutos da conta. "Agora não" (ou assinar) esconde por 7 dias naquele navegador. Só no site.
+// Quando: em qualquer aba principal, menos a Conversa; espera só outra janela aberta (ex.: um recado) e quem está
+// digitando. O aviso do iPhone e o de cookies não seguram: saem da frente enquanto a oferta está aberta e voltam depois.
+// Nunca nos primeiros 10 minutos da conta. "Agora não" (ou assinar) esconde por 7 dias naquele navegador. Só no site.
 (function () {
   'use strict';
   var L = window.L, S = L.S, h = L.h, ic = L.ic;
@@ -29,7 +30,15 @@
   }
   function telaLivre() {
     var r = L.route();
-    return !document.hidden && r.name === 'main' && S.tab === 'inicio' && !document.querySelector('.scrim, .sheetwrap, .appaviso, #ls-cookiebar');
+    var a = document.activeElement;
+    var digitando = !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    return !document.hidden && r.name === 'main' && S.tab !== 'conversa' && !digitando && !document.querySelector('.scrim, .sheetwrap');
+  }
+  /** Esconde os avisos de canto enquanto a oferta está aberta; devolve a função que os traz de volta. */
+  function afastarAvisos() {
+    var els = [].slice.call(document.querySelectorAll('.appaviso, #ls-cookiebar'));
+    els.forEach(function (e) { e.style.display = 'none'; });
+    return function () { els.forEach(function (e) { e.style.display = ''; }); };
   }
 
   function primeiroNome() {
@@ -52,7 +61,13 @@
     mostrou = true;
     var nome = primeiroNome(), org = S.current.org;
     registrar(org.id, 'viu');
+    var devolver = afastarAvisos();
+    var vigia = setInterval(afastarAvisos, 500);   // o aviso do iPhone pode surgir depois
     L.dialog({
+      onClose: function () {
+        clearInterval(vigia); devolver();
+        [].slice.call(document.querySelectorAll('.appaviso, #ls-cookiebar')).forEach(function (e) { e.style.display = ''; });
+      },
       sticky: true,   // tocar fora não fecha: a escolha é pelos botões
       title: h('div', { class: 'of-topo' },
         h('span', { class: 'of-selo' }, ic('Sparkles', 14), 'Plano Banda'),
@@ -91,5 +106,5 @@
   L.oferta = { conferir: conferir, elegivel: elegivel, reabrir: function () { mostrou = false; conferir(); } };
 
   // Confere de tempos em tempos; a primeira, uns segundos depois de abrir (os outros avisos vêm antes).
-  setTimeout(function () { conferir(); setInterval(conferir, previa ? 1500 : 5000); }, previa ? 3000 : 8000);
+  setTimeout(function () { conferir(); setInterval(conferir, previa ? 1500 : 5000); }, previa ? 3000 : 5000);
 })();
