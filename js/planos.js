@@ -284,8 +284,10 @@
     return window.__lsPlanosSb;
   }
 
-  /** Janela de assinatura. planoId null = manter o plano pago da banda (Espaço extra / LS Live). */
-  async function assinar(planoId, ciclo, extrasIni, liveIni) {
+  /** Janela de assinatura. planoId null = manter o plano pago da banda (Espaço extra / LS Live).
+   *  opts.simples (pop-up do plano Banda): só nome e CPF/CNPJ, com plano e ciclo já escolhidos; opts.org = a banda. */
+  async function assinar(planoId, ciclo, extrasIni, liveIni, opts) {
+    opts = opts || {};
     var sb = cliente();
     var scrim = el('div', 'scrim');
     var box = el('div', 'dialog assinar');
@@ -384,11 +386,14 @@
     selPlano.onchange = function () { if (!achar(selPlano.value).lsLive && cxLive.disabled) cxLive.checked = !!liveIni; conta(); };
     selCiclo.onchange = conta; inExtras.oninput = conta; cxLive.onchange = conta;
 
+    if (opts.org && bandas.some(function (b) { return b.id === opts.org; })) { selBanda.value = opts.org; ajustarPlano(); conta(); }
     if (bandas.length > 1) form.appendChild(campo('Banda', selBanda));
-    form.appendChild(campo('Plano', selPlano));
-    form.appendChild(campo('Como pagar', selCiclo));
-    form.appendChild(campo('Espaço extra (+50 GB cada, ' + reais(EXTRA.mensal) + '/mês)', inExtras));
-    form.appendChild(lbLive);
+    if (!opts.simples) {
+      form.appendChild(campo('Plano', selPlano));
+      form.appendChild(campo('Como pagar', selCiclo));
+      form.appendChild(campo('Espaço extra (+50 GB cada, ' + reais(EXTRA.mensal) + '/mês)', inExtras));
+      form.appendChild(lbLive);
+    }
     form.appendChild(campo('Nome de quem paga', inNome));
     form.appendChild(campo('CPF ou CNPJ de quem paga', inDoc));
     form.appendChild(total);
@@ -396,8 +401,10 @@
     form.appendChild(erro);
     var ir = el('button', 'btn full', 'Ir para o pagamento'); ir.type = 'submit';
     form.appendChild(ir);
+    if (opts.previa) { ir.disabled = true; ir.textContent = 'Só visualização: pagamento desligado'; }
     form.onsubmit = async function (ev) {
       ev.preventDefault();
+      if (opts.previa) return;   // conferência do pop-up: nunca gera nem troca cobrança
       erro.textContent = '';
       ir.disabled = true; ir.textContent = 'Abrindo a cobrança…';
       try {
@@ -418,7 +425,7 @@
         ir.disabled = false; ir.textContent = 'Ir para o pagamento';
       }
     };
-    tela(planoId ? 'Assinar o ' + achar(planoId).nome : liveIni ? 'Adicionar o LS Live' : 'Espaço extra', [form]);
+    tela(planoId ? 'Assinar o ' + (opts.simples ? 'plano ' : '') + achar(planoId).nome : liveIni ? 'Adicionar o LS Live' : 'Espaço extra', [form]);
     setTimeout(function () { inNome.focus(); }, 50);
   }
 

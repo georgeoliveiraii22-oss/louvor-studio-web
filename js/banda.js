@@ -5,6 +5,10 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.37.0', [
+      'Conversas: os links nas mensagens agora abrem ao tocar.',
+      'Plano Banda: o líder assina direto pelo site, informando só o nome e o CPF ou CNPJ.'
+    ]],
     ['1.36.0', [
       'Pesquisa de satisfação: conte em 1 minuto como está sendo usar o Louvor Studio (louvorstudio.app.br/pesquisa).'
     ]],
@@ -540,7 +544,7 @@
         var showName = prevAuthor !== msg.author || day !== prevDay;
         var bubble = h('div', { class: 'bubble' },
           !mine && showName ? h('div', { class: 'who' }, L.nameOf(msg.author)) : null,
-          h('div', { class: 'txt' }, msg.body),
+          h('div', { class: 'txt' }, U.textLinks(msg.body)),
           h('div', { class: 'tm' }, String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0')));
         // Segurar (ou botão direito): denunciar e bloquear (mensagem dos outros) e apagar (a minha, ou o líder).
         bubble.addEventListener('contextmenu', function (e) { e.preventDefault(); msgMenu(bubble, msg, mine); });

@@ -11,6 +11,37 @@
   U.title = function (text, sub) { return h('div', { class: 'col', style: { gap: '2px' } }, h('div', { class: 'title' }, text), sub ? h('div', { class: 'sub' }, sub) : null); };
   U.empty = function (text) { return h('div', { class: 'empty' }, text); };
 
+  // Links dentro de um texto (conversas). Mesmas regras de android/.../data/Links.kt (com testes) e
+  // Sources/Data/Links.swift: mudou uma, mude as três. Só http/https; "www.x" abre como https://www.x;
+  // pontuação no fim fica de fora; ")" só entra se abriu "(" no link; precisa ter um ponto.
+  var LINK_RE = /\b(?:https?:\/\/|www\.)[^\s<>"]+/gi, LINK_FIM = '.,;:!?\'"…';
+  U.links = function (text) {
+    var out = [], m;
+    LINK_RE.lastIndex = 0;
+    while ((m = LINK_RE.exec(text))) {
+      var s = m[0];
+      while (s) {
+        var c = s.charAt(s.length - 1);
+        if (LINK_FIM.indexOf(c) >= 0 || (c === ')' && s.split(')').length > s.split('(').length)) s = s.slice(0, -1); else break;
+      }
+      var sem = s.replace(/^https?:\/\//i, '');
+      if (sem.indexOf('.') < 0 || sem.charAt(0) === '.' || sem.length < 4) continue;
+      out.push({ inicio: m.index, fim: m.index + s.length, url: /^www\./i.test(s) ? 'https://' + s : s });
+    }
+    return out;
+  };
+  /** O texto com os links tocáveis (abrem em outra aba). */
+  U.textLinks = function (text) {
+    var nodes = [], i = 0;
+    U.links(text || '').forEach(function (a) {
+      if (a.inicio > i) nodes.push(text.slice(i, a.inicio));
+      nodes.push(h('a', { href: a.url, target: '_blank', rel: 'noopener noreferrer', class: 'msg-link' }, text.slice(a.inicio, a.fim)));
+      i = a.fim;
+    });
+    if (i < (text || '').length) nodes.push(text.slice(i));
+    return nodes;
+  };
+
   U.panel = function (title, icon) {
     var kids = Array.prototype.slice.call(arguments, 2);
     return h('section', { class: 'panel' }, title ? h('div', { class: 'ph' }, icon ? ic(icon, 15) : null, U.label(title)) : null, kids);
