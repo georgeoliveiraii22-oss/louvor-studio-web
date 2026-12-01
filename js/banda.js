@@ -5,6 +5,12 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.36.0', [
+      'Pesquisa de satisfação: conte em 1 minuto como está sendo usar o Louvor Studio (louvorstudio.app.br/pesquisa).'
+    ]],
+    ['1.35.1', [
+      'Escala › Playlist no YouTube: monta na hora uma playlist com as músicas da escala, na ordem (pelo link do YouTube de cada música).'
+    ]],
     ['1.35.0', [
       'O app do Louvor Studio já está na App Store para iPhone. O site mostra um aviso com o link (no computador, um QR code para apontar a câmera do iPhone).'
     ]],

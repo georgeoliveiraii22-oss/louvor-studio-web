@@ -115,6 +115,7 @@
           stat('Espaço usado', bytes(usado))),
         legacyBox(),
         avisoBox(),
+        pesquisaBox(),
         opiniaoBox(),
         bibliotecaBox(),
         h('div', { class: 'adm-filters' }, search, chips),
@@ -192,6 +193,7 @@
   // Aparece numa janela quando a pessoa abre o app (uma vez só) e pode ir também como notificação.
   var AV = { list: null, busy: false, err: null, f: { title: '', body: '', link: '', label: '', publico: 'todos', org: '', push: true }, alcance: null };
   var PUBLICOS = [['todos', 'Todos os usuários'], ['lideres', 'Só os líderes'], ['pagos', 'Bandas em plano pago'], ['gratis', 'Bandas no Grátis'], ['banda', 'Uma banda']];
+  var Q = { dados: null, err: null, aberto: false };
   function avisoBox() {
     // Recados, notificações e e-mails agora ficam no CRM › Comunicar (grupos combinados e pessoas escolhidas).
     return h('section', { class: 'adm-legacy' },
@@ -277,6 +279,60 @@
       lista();
     }
     paint(); alcance(); lista();
+    return box;
+  }
+
+  function pesquisaBox() {
+    if (Q.box) return Q.box;
+    var box = Q.box = h('section', { class: 'adm-legacy adm-pesquisa' });
+    var NOMES = { escalas: 'Escalas', repertorio: 'Repertório', multitrack: 'Ensaio com multitrack', biblioteca: 'Biblioteca', conversa: 'Conversa', conhecendo: 'Ainda conhecendo',
+      muito_facil: 'Muito fácil', facil: 'Fácil', mais_ou_menos: 'Mais ou menos', dificil: 'Difícil', iphone: 'iPhone', android: 'Android', computador: 'Computador', navegador: 'Navegador do celular' };
+    function contagem(titulo, o) {
+      var k = Object.keys(o || {}).sort(function (a, b) { return o[b] - o[a]; });
+      return k.length ? h('div', { class: 'small', style: { width: '100%' } }, h('b', null, titulo + ': '), k.map(function (x) { return (NOMES[x] || x) + ' ' + o[x]; }).join(' · ')) : null;
+    }
+    function num(rotulo, valor) { return h('div', null, h('b', null, String(valor)), h('span', { class: 'muted small' }, rotulo)); }
+    function marcas(l) { return (l || []).map(function (x) { return NOMES[x] || x; }).join(', '); }
+    function paint() {
+      var d = Q.dados;
+      var cab = h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap', width: '100%' } },
+        h('div', { class: 'grow', style: { minWidth: '220px' } }, h('div', { class: 'semi' }, 'Pesquisa de satisfação'),
+          h('div', { class: 'muted small' }, !d ? (Q.err || 'Conferindo…') : d.total ? d.total + (d.total === 1 ? ' resposta' : ' respostas') : 'Nenhuma resposta ainda. Envie pelo CRM › Comunicar.')),
+        h('button', { class: 'btn2', onclick: carregar }, 'Atualizar'),
+        d && d.total ? h('button', { class: 'btn2', onclick: function () { Q.aberto = !Q.aberto; paint(); } }, Q.aberto ? 'Esconder as respostas' : 'Ver as respostas') : null,
+        h('a', { class: 'btn2', href: '../pesquisa/', target: '_blank', rel: 'noopener', style: { textDecoration: 'none', display: 'inline-flex', alignItems: 'center' } }, 'Abrir a página'));
+      var kids = [cab];
+      if (d && d.total) {
+        var nps = Math.round((d.promotores - d.detratores) * 100 / d.total);
+        kids.push(h('div', { class: 'adm-pesq-nums' }, num('Nota média', String(d.media).replace('.', ',')), num('NPS (de -100 a 100)', nps),
+          num('Indicam (9 e 10)', d.promotores), num('Neutros (7 e 8)', d.neutros), num('Insatisfeitos (0 a 6)', d.detratores)));
+        kids.push(contagem('Mais usam', d.usa), contagem('Facilidade', d.facilidade), contagem('Onde usam', d.onde));
+        if (Q.aberto) kids.push(h('div', { class: 'adm-pesq-lista' }, (d.respostas || []).map(function (r) {
+          var quem = [r.contato_nome, r.contato].filter(Boolean).join(' · ');
+          return h('div', { class: 'adm-pesq-item' },
+            h('div', { class: 'row', style: { gap: '8px' } }, h('div', { class: 'grow semi' }, 'Nota ' + r.nota + (r.facilidade ? ' · ' + NOMES[r.facilidade] : '')),
+              h('span', { class: 'muted small' }, new Date(r.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })),
+              h('button', { class: 'btn2', onclick: function () { apagar(r); } }, 'Apagar')),
+            r.falta ? h('div', { class: 'txt' }, r.falta) : null,
+            (r.usa || []).length || (r.onde || []).length ? h('div', { class: 'muted small' }, [marcas(r.usa), marcas(r.onde)].filter(Boolean).join(' — ')) : null,
+            quem ? h('div', { class: 'small' }, 'Quer contato: ' + quem) : null);
+        })));
+      }
+      box.replaceChildren.apply(box, kids.filter(Boolean));
+    }
+    async function carregar() {
+      var r = await sb.rpc('admin_pesquisa');
+      if (r.error) { Q.dados = null; Q.err = /admin_pesquisa/.test(r.error.message) ? 'Rode a migração 0059 no Supabase.' : r.error.message; }
+      else { Q.dados = r.data; Q.err = null; }
+      paint();
+    }
+    async function apagar(r) {
+      if (!confirm('Apagar esta resposta (nota ' + r.nota + ')? Não dá para desfazer.')) return;
+      var x = await sb.rpc('admin_pesquisa_apagar', { _id: r.id });
+      if (x.error) { toast(x.error.message); return; }
+      carregar();
+    }
+    paint(); carregar();
     return box;
   }
 

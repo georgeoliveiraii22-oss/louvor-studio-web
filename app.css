@@ -1864,3 +1864,39 @@ body:has(.view.with-nav) .appaviso { bottom: calc(var(--nav-h) + var(--safe-b) +
 .appaviso .aa-qr p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .appaviso .aa-qr b { color: var(--hi); }
 .appaviso .aa-agora { display: block; margin: 6px auto 0; font-size: 14px; padding: 8px 12px; }
+
+/* Pesquisa de satisfação (pesquisa/pagina.js) e os resultados no painel (js/admin.js). */
+.pesquisa-page main { padding: 40px 16px 48px; }
+.pq { max-width: 620px; margin: 0 auto; display: grid; gap: 16px; }
+.pq h1 { margin: 0; font-size: clamp(26px, 6vw, 34px); line-height: 1.15; color: var(--hi); }
+.pq-sub { margin: 0 0 4px; color: var(--muted); line-height: 1.5; }
+.pq-q { min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-group); background: var(--panel); }
+.pq-q legend { float: left; width: 100%; padding: 0; margin-bottom: 12px; font-weight: 600; font-size: 16px; line-height: 1.4; color: var(--hi); }
+.pq-q legend + * { clear: both; }
+.pq .pq-q .pq-ajuda { margin: -6px 0 12px; }
+.pq-ajuda { margin: 0; font-size: 13px; color: var(--muted); }
+.pq > .pq-ajuda { margin: 0; text-align: center; }
+.pq-ajuda a { color: var(--accent-text); }
+.pq-ops { display: flex; flex-wrap: wrap; gap: 8px; }
+.pq-op { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--control); color: var(--text); font: inherit; font-size: 14.5px; cursor: pointer; transition: transform 160ms var(--ease-out), background-color 160ms ease; }
+.pq-op:active { transform: scale(0.96); }
+.pq-op[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.pq-notas { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.pq-notas .pq-op { padding: 0; border-radius: 12px; }
+@media (min-width: 640px) { .pq-notas { grid-template-columns: repeat(11, 1fr); } }
+.pq-escala { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.pq .input { min-height: 48px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--field); color: var(--hi); font: inherit; font-size: 16px; }
+.pq-q textarea.input { width: 100%; box-sizing: border-box; resize: vertical; min-height: 120px; padding-top: 12px; }
+.pq-contato { display: grid; gap: 8px; }
+.pq-contato .input { width: 100%; box-sizing: border-box; }
+.pq-erro { margin: 0; min-height: 1.2em; color: var(--bad); text-align: center; font-size: 14px; }
+.pq-enviar { min-height: 52px; justify-content: center; font-size: 16px; }
+.pq-fim { text-align: center; justify-items: center; padding-top: 40px; line-height: 1.6; }
+.pq-fim .btn { text-decoration: none; display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; }
+.adm-pesquisa { flex-direction: column; align-items: stretch; }
+.adm-pesq-nums { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.adm-pesq-nums > div { flex: 1 1 130px; padding: 10px 12px; border-radius: 12px; background: var(--control); }
+.adm-pesq-nums b { display: block; font-size: 22px; color: var(--hi); }
+.adm-pesq-lista { width: 100%; display: grid; gap: 8px; }
+.adm-pesq-item { padding: 10px 12px; border-radius: 12px; background: var(--control); display: grid; gap: 4px; overflow-wrap: anywhere; }
+.adm-pesq-item .txt { white-space: pre-wrap; color: var(--hi); }

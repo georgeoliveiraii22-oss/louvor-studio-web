@@ -297,6 +297,14 @@
         more));
     });
     if (can) songsPanel.appendChild(U.btn2('Adicionar', 'Plus', function () { L.go({ name: 'songpick', id: s.id }); }, { full: true }));
+    // Playlist no YouTube com as músicas da escala, na ordem, pelo link da versão de cada uma
+    // (youtube.com/watch_videos: o YouTube monta a lista na hora, sem login). Igual no Android e no iPhone.
+    var ytIds = (s.songIds || []).map(function (pid) { var pr = L.project(pid); return pr && U.youtubeId(pr.version_url); }).filter(Boolean);
+    if (ytIds.length) songsPanel.appendChild(U.btn2('Playlist no YouTube', 'Youtube', function () {
+      U.openUrl('https://www.youtube.com/watch_videos?video_ids=' + ytIds.slice(0, 50).join(','));
+      var faltam = (s.songIds || []).length - ytIds.length;
+      if (faltam > 0) L.toast(faltam === 1 ? '1 música não tem link do YouTube e ficou de fora.' : faltam + ' músicas não têm link do YouTube e ficaram de fora.');
+    }, { full: true }));
     if (L.musicOn()) root.appendChild(songsPanel);
     var plan = L.roteiro.panel(s);
     if (plan) root.appendChild(plan);

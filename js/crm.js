@@ -504,6 +504,15 @@
     { id: 'onde', tit: 'Onde usa', ops: [['android', 'Android'], ['ios', 'iPhone'], ['site', 'Site']] }];
   var FUNCOES = [['ministro', 'Ministro(a)'], ['vocal', 'Vocal'], ['backing_vocal', 'Backing vocal'], ['violao', 'Violão'], ['guitarra', 'Guitarra'], ['baixo', 'Baixo'],
     ['bateria', 'Bateria'], ['teclado', 'Teclado'], ['percussao', 'Percussão'], ['sopro', 'Sopro'], ['cordas', 'Cordas'], ['tecnico_som', 'Técnico(a) de som'], ['projecao', 'Projeção/mídia']];
+  // Textos prontos do Comunicar (aprovados em 01/12/2026). Preenchem os campos; ainda dá para editar antes de enviar.
+  var MODELOS = [
+    { nome: 'Pesquisa: recado + notificação', canais: { app: true, push: true, email: false }, titulo: 'Sua opinião em 1 minuto',
+      texto: '{nome}, como está sendo usar o Louvor Studio? Responda nossa pesquisa rápida e ajude a melhorar o app para a sua banda.',
+      link: 'https://louvorstudio.app.br/pesquisa/', rotulo: 'Responder' },
+    { nome: 'Pesquisa: e-mail', canais: { app: false, push: false, email: true }, titulo: 'Como está o Louvor Studio para a sua banda?',
+      texto: 'Olá, {nome}!\n\nQueremos saber como está sendo a sua experiência. São poucas perguntas e leva 1 minuto.\n\nO que você contar vai ajudar a decidir o que melhorar primeiro.',
+      link: 'https://louvorstudio.app.br/pesquisa/', rotulo: 'Responder' }
+  ];
   function novoCm() {
     var f = {}; FILTROS.forEach(function (s) { f[s.id] = {}; });
     return { modo: 'grupo', f: f, banda: '', funcao: '', etapa: '', etiqueta: '', fora: {}, escolhidas: {}, busca: '',
@@ -675,7 +684,7 @@
       if (teste) teste.disabled = !M.titulo.trim() || !M.texto.trim() || !!C.emailsErro;
       var t = comNome(M.titulo, exemplo), x = comNome(M.texto, exemplo);
       var pars = x.trim().split(/\n\s*\n/).filter(Boolean);
-      prevs.replaceChildren(
+      prevs.replaceChildren.apply(prevs, [
         M.canais.app ? h('div', null, h('div', { class: 'muted small semi', style: { marginBottom: '6px' } }, 'Como aparece no app (para ' + exemplo.split(' ')[0] + ')'),
           h('div', { class: 'crm-prev-app' }, h('div', { class: 'semi hi', style: { fontSize: '16px' } }, t || 'Título'),
             h('div', { style: { whiteSpace: 'pre-wrap', margin: '8px 0 10px' } }, x || 'O texto aparece aqui.'),
@@ -690,7 +699,7 @@
             h('div', { class: 'crm-email-corpo' }, (pars.length ? pars : ['O texto aparece aqui.']).map(function (s) { return h('p', null, s); }),
               M.link.trim() ? h('p', null, (M.rotulo.trim() || 'Veja') + ': ', h('u', null, M.link.trim())) : null,
               h('p', null, 'Deus abençoe,', h('br'), h('b', null, 'Equipe Louvor Studio'))),
-            h('div', { class: 'crm-email-rod' }, 'Você recebe este e-mail porque tem uma conta no Louvor Studio. Para não receber mais, responda este e-mail com a palavra SAIR.'))) : null);
+            h('div', { class: 'crm-email-rod' }, 'Você recebe este e-mail porque tem uma conta no Louvor Studio. Para não receber mais, responda este e-mail com a palavra SAIR.'))) : null].filter(Boolean));
     }
     async function mandar() {
       var l = alvo(), ids = l.map(function (p) { return p.id; });
@@ -741,6 +750,11 @@
           paraQuem, quem),
         h('section', { class: 'crm-painel' },
           h('div', { class: 'crm-tit' }, h('h2', null, '2. Por onde e o quê')),
+          h('div', { class: 'row crm-modelos', style: { gap: '8px', flexWrap: 'wrap', alignItems: 'center' } }, h('span', { class: 'muted small' }, 'Texto pronto:'),
+            MODELOS.map(function (m) { return h('button', { class: 'chiptog', onclick: function () {
+              if ((M.titulo.trim() || M.texto.trim()) && !confirm('Trocar o que está escrito pelo texto pronto "' + m.nome + '"?')) return;
+              M.canais = Object.assign({}, m.canais); M.titulo = m.titulo; M.texto = m.texto; M.link = m.link; M.rotulo = m.rotulo; render();
+            } }, m.nome); })),
           h('div', { class: 'crm-canais' },
             canal('app', 'Recado no app', 'Janela ao abrir o app, uma vez só'),
             canal('push', 'Notificação no celular', M.canais.app ? comCel + ' de ' + lista.length + ' têm notificação ligada' : 'Vai junto com o recado', !M.canais.app),
