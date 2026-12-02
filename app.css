@@ -1645,24 +1645,6 @@ i.st.ok { background: var(--ok); } i.st.warn { background: var(--warn); } i.st.b
 .crm-coortes .crm-th, .crm-coortes .crm-tr { grid-template-columns: 1.2fr 1fr 1fr 1fr; padding: 10px 0; }
 .crm-coortes { background: none; border-radius: 0; }
 .crm-pct::after { content: ""; display: block; height: 4px; margin-top: 5px; border-radius: 2px; width: var(--p); background: var(--accent); opacity: 0.7; }
-.crm-pessoas .crm-th { display: none; }
-.crm-pessoas .crm-tr { grid-template-columns: 28px 1fr auto; }
-.crm-pessoas .crm-tr > :nth-child(n+4) { grid-column: 2 / -1; }
-.crm-pessoas .crm-tr > :nth-child(3) { align-items: flex-end; }
-@media (min-width: 1100px) {
-  .crm-pessoas .crm-th { display: grid; }
-  .crm-pessoas .crm-th, .crm-pessoas .crm-tr { grid-template-columns: 28px minmax(220px, 2.2fr) 1.1fr 0.9fr 1.1fr 1.2fr 1fr; }
-  .crm-pessoas .crm-tr > :nth-child(n+4) { grid-column: auto; }
-  .crm-pessoas .crm-tr > :nth-child(3) { align-items: flex-start; }
-}
-.crm-bandas .crm-th { display: none; }
-.crm-bandas .crm-tr { grid-template-columns: 1fr auto; }
-.crm-bandas .crm-tr > :nth-child(n+3) { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; gap: 4px 10px; }
-@media (min-width: 1100px) {
-  .crm-bandas .crm-th { display: grid; }
-  .crm-bandas .crm-th, .crm-bandas .crm-tr { grid-template-columns: minmax(220px, 2fr) 1fr 1fr 1fr 1.1fr 1.2fr 0.9fr 0.8fr; }
-  .crm-bandas .crm-tr > :nth-child(n+3) { grid-column: auto; flex-direction: column; gap: 3px; }
-}
 .crm-etapa { font-size: 12.5px; font-weight: 600; padding: 3px 9px; border-radius: 8px; background: var(--control); color: var(--text); width: max-content; }
 .crm-etapa.e-cliente { background: var(--ok-bg); color: var(--ok); }
 .crm-etapa.e-em_risco { background: var(--warn-bg); color: var(--warn); }
@@ -1837,6 +1819,63 @@ textarea.crm-in { resize: vertical; line-height: 1.45; }
 .crm-disp.d-android { background: rgba(52, 211, 153, 0.14); color: var(--ok); }
 .crm-disp.d-ios { background: var(--accent-soft); color: var(--accent-text); }
 .crm-disp.vazio { color: var(--muted); font-weight: 500; }
+
+/* CRM 02/12/2026: situação das bandas (0061), Hoje, Bandas e Funil */
+.crm-sit { display: inline-flex; align-items: center; gap: 6px; width: max-content; padding: 3px 9px 3px 8px; border-radius: 9999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.crm-sit::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.crm-sit.k-teste { color: var(--accent-light); background: var(--accent-soft); }
+.crm-sit.k-acabou { color: var(--warn); background: var(--warn-bg); }
+.crm-sit.k-gratis { color: var(--muted); background: var(--control); }
+.crm-sit.k-pagando { color: var(--ok); background: var(--ok-bg); }
+.crm-sit.k-cortesia { color: var(--hi); background: var(--control); box-shadow: inset 0 0 0 1px var(--outline); }
+.crm-sit.k-atencao { color: var(--bad); background: var(--bad-bg); }
+.crm-forte { color: var(--hi); }
+.crm-extra { color: var(--warn); white-space: nowrap; text-align: right; max-width: 48%; overflow: hidden; text-overflow: ellipsis; }
+.crm-extra-sm { display: none; color: var(--warn); margin-top: 2px; }
+@media (max-width: 640px) { .crm-extra { display: none; } .crm-extra-sm { display: block; } }
+.crm-prazo { display: block; width: 100%; max-width: 200px; height: 5px; border-radius: 3px; background: var(--control); overflow: hidden; }
+.crm-prazo i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.crm-prazo.curto i { background: var(--warn); }
+.crm-link { border: 0; background: none; padding: 6px 0; color: var(--accent-text); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: left; width: max-content; }
+.crm-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.crm-ordem { display: inline-flex; align-items: center; gap: 8px; }
+.crm-ordem select { min-height: 40px; padding: 0 10px; border-radius: 10px; border: 0; box-shadow: inset 0 0 0 1px var(--line); background: var(--field); color: var(--hi); font: inherit; font-size: 14px; }
+.crm-ordem select:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.crm-grupo { margin-top: 8px !important; font-size: 20px !important; letter-spacing: -0.015em; }
+.crm-sep { margin-top: 16px; padding-top: 20px; box-shadow: inset 0 1px 0 var(--line); }
+button.crm-kpi { border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: background-color 160ms ease, transform 120ms ease; }
+button.crm-kpi:hover { background: var(--sel); }
+button.crm-kpi:active { transform: scale(0.98); }
+button.crm-kpi:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (min-width: 1100px) { .crm-kpis.crm-kpis4 { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 760px) and (max-width: 1099px) { .crm-kpis.crm-kpis4 { grid-template-columns: repeat(2, 1fr); } }
+/* Tabela das bandas: no celular, nome e situação em cima e três números embaixo */
+.crm-bandas2 .crm-th { display: none; }
+.crm-bandas2 .crm-tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.crm-bandas2 .crm-tr > :nth-child(-n+2) { grid-column: 1 / -1; }
+@media (min-width: 1000px) {
+  .crm-bandas2 .crm-th { display: grid; }
+  .crm-bandas2 .crm-th, .crm-bandas2 .crm-tr { grid-template-columns: minmax(200px, 1.5fr) minmax(220px, 1.7fr) 0.9fr 0.8fr 0.9fr; }
+  .crm-bandas2 .crm-tr > :nth-child(-n+2) { grid-column: auto; }
+}
+/* Funil: uma coluna por situação */
+.crm-board { display: grid; gap: 12px; }
+@media (min-width: 760px) { .crm-board { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+@media (min-width: 1200px) { .crm-board { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.crm-coluna { min-width: 0; padding: 12px; border-radius: var(--r-group); background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
+.crm-coluna-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.crm-coluna-vazia { padding: 8px 2px; }
+.crm-card { min-width: 0; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); color: inherit; font: inherit; text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; gap: 6px; transition: background-color 160ms ease, transform 120ms ease; }
+.crm-card:hover { background: var(--sel); }
+.crm-card:active { transform: scale(0.98); }
+.crm-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.crm-card .crm-saude { font-size: 11.5px; padding: 2px 7px 2px 6px; }
+/* Ficha da banda: testes grátis */
+.crm-testes { display: flex; flex-direction: column; gap: 10px; }
+.crm-teste { padding: 12px 14px; border-radius: 12px; background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
+.crm-teste .crm-prazo { max-width: none; height: 6px; }
+@media (prefers-reduced-motion: reduce) { .crm-card, button.crm-kpi { transition: none; } }
 
 /* Aviso "Já disponível para iPhone" (js/aviso-app.js): cartão discreto no canto, uma vez por aparelho. */
 .appaviso { position: fixed; z-index: 90; left: 12px; right: 12px; bottom: calc(var(--safe-b) + 12px); max-width: 400px; margin: 0 auto;

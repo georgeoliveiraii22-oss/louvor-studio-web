@@ -1,7 +1,8 @@
 // Louvor Studio — CRM (louvorstudio.app.br/admin/crm): acompanhar as pessoas e as bandas que usam o app.
-// Só abre para o administrador (as funções admin_crm_* da migração 0051 conferem o login). Quatro abas:
-// Visão geral (ativos, funil, aberturas por dia, coortes), Pessoas (filtros, ficha, anotações, mensagem para os
-// marcados), Bandas (saúde de cada banda) e Acompanhar (listas de quem precisa de contato).
+// Só abre para o administrador (as funções admin_crm_* da migração 0051 conferem o login). Cinco abas (02/12/2026):
+// Hoje (o que pede ação: testes acabando, pagamento com problema, contatos), Bandas (a banda é o cliente; a ficha
+// dela mostra os testes grátis, o pagamento e as pessoas), Funil (quadro: em teste, grátis, pagando, cortesia,
+// atenção), Números (visão geral e o pop-up do plano Banda) e Comunicar. A situação de cada banda vem da 0061.
 // "Último uso" junta tudo o que o banco registra (abertura do app, leitura, mensagem, gravação, "Ensaiei",
 // resposta à escala, música criada, celular registrado, login).
 (function () {
@@ -11,8 +12,8 @@
   var Planos = window.LSPlanos;
   var root = document.getElementById('crm');
   var DIA = 86400000, GB = 1073741824;
-  var C = { me: null, aba: 'geral', resumo: null, pessoas: null, bandas: null, erro: null,
-            q: '', saude: 'todas', etapa: 'todas', filtro: 'todos', ordem: 'uso', sel: {}, ficha: null,
+  var C = { me: null, aba: 'hoje', resumo: null, pessoas: null, bandas: null, erro: null,
+            q: '', sit: 'todas', ordemB: 'prazo', ficha: null, fichaBanda: null,
             semEmail: {}, emails: null, avisos: null };
   var FN_EMAILS = 'quick-function';   // função `emails` (mesmo endereço do e-mail de opinião)
 
@@ -84,7 +85,9 @@
 
   // ------------------------------------------------------------------ Carregar
   var deHash = (location.hash || '').replace('#', '');
-  if (['geral', 'pessoas', 'bandas', 'acompanhar', 'comunicar', 'popup'].indexOf(deHash) >= 0) C.aba = deHash;
+  // Endereços antigos (#geral, #pessoas, #acompanhar, #popup) caem na aba nova equivalente.
+  C.aba = { hoje: 'hoje', bandas: 'bandas', funil: 'funil', numeros: 'numeros', comunicar: 'comunicar',
+            geral: 'numeros', popup: 'numeros', pessoas: 'bandas', acompanhar: 'hoje' }[deHash] || 'hoje';
   async function load() {
     var s = await sb.auth.getSession();
     if (!s.data.session) { msg('Entre no site primeiro', 'O CRM usa o mesmo login do Louvor Studio. Entre com a sua conta e volte para esta página.', ['Abrir o Louvor Studio', '../../']); return; }
@@ -115,27 +118,42 @@
   }
 
   // ------------------------------------------------------------------ Tela
+  // Cinco abas (02/12/2026, com HubSpot, Pipedrive e Close como referência): Hoje (só o que pede ação), Bandas (a banda
+  // é o cliente e as pessoas ficam dentro dela), Funil (quadro pela situação de cada banda), Números e Comunicar.
+  var ABAS = [['hoje', 'Hoje'], ['bandas', 'Bandas'], ['funil', 'Funil'], ['numeros', 'Números'], ['comunicar', 'Comunicar']];
   function render() {
-    var abas = [['geral', 'Visão geral'], ['pessoas', 'Pessoas'], ['bandas', 'Bandas'], ['acompanhar', 'Acompanhar'], ['comunicar', 'Comunicar'], ['popup', 'Pop-up']];
-    var pend = C.pessoas ? listasAcompanhar().reduce(function (a, l) { return a + l.itens.length; }, 0) : 0;
+    var urg = C.pessoas && !C.erro ? urgentes() : 0;
     var corpo = C.erro ? h('div', { class: 'crm-vazio' }, h('div', { class: 'semi hi' }, 'Não deu para carregar o CRM'), h('div', { class: 'muted' }, C.erro))
       : !C.pessoas ? h('div', { class: 'crm-esqueleto' }, [1, 2, 3, 4].map(function () { return h('div'); }))
-      : C.aba === 'geral' ? visaoGeral() : C.aba === 'pessoas' ? pessoasView() : C.aba === 'bandas' ? bandasView() : C.aba === 'comunicar' ? comunicarView() : C.aba === 'popup' ? popupView() : acompanharView();
-    root.replaceChildren(
+      : C.aba === 'hoje' ? hojeView() : C.aba === 'bandas' ? bandasView() : C.aba === 'funil' ? funilView() : C.aba === 'numeros' ? numerosView() : comunicarView();
+    // replaceChildren escreveria "null" na página: só entra o que existe.
+    root.replaceChildren.apply(root, [
       h('header', { class: 'adm-top' }, h('div', { class: 'wrap' },
         h('span', { class: 'logo', html: icon('lines', 20) }),
         h('div', { class: 'grow' }, h('div', { class: 'brand' }, 'CRM'), h('div', { class: 'muted small' }, C.me.email)),
         h('button', { class: 'btn2 crm-btn', title: 'Atualizar', onclick: function () { C.pessoas = null; render(); recarregar(); } }, ic('refresh', 16), h('span', { class: 'crm-hide-sm' }, 'Atualizar')),
         h('a', { class: 'btn2 crm-btn', href: '../' }, 'Administração'))),
-      h('nav', { class: 'crm-abas wrap', role: 'tablist' }, abas.map(function (a) {
+      h('nav', { class: 'crm-abas wrap', role: 'tablist' }, ABAS.map(function (a) {
         return h('button', { role: 'tab', 'aria-selected': String(C.aba === a[0]), class: 'crm-aba' + (C.aba === a[0] ? ' on' : ''),
-          onclick: function () { C.aba = a[0]; render(); window.scrollTo(0, 0); } }, a[1], a[0] === 'acompanhar' && pend ? h('span', { class: 'crm-badge' }, String(pend)) : null);
+          onclick: function () { irAba(a[0]); } }, a[1], a[0] === 'hoje' && urg ? h('span', { class: 'crm-badge', title: 'Pedem ação hoje' }, String(urg)) : null);
       })),
-      h('main', { class: 'wrap crm-main' }, corpo),
-      C.ficha ? fichaView() : null);
+      h('main', { class: 'wrap crm-main' },
+        C.bandas && C.bandas.length && !('interna' in C.bandas[0]) && C.aba !== 'numeros' && C.aba !== 'comunicar'
+          ? h('div', { class: 'crm-aviso' }, 'Falta rodar a migração 0061 no Supabase (SQL Editor). Sem ela, o CRM não sabe quem está em teste, quem paga e quem é cortesia.') : null,
+        corpo),
+      C.fichaBanda ? bandaFichaView() : null,
+      C.ficha ? fichaView() : null].filter(Boolean));
   }
+  function irAba(a) {
+    C.aba = a; C.ficha = null; C.fichaBanda = null; render(); window.scrollTo(0, 0);
+    try { history.replaceState(null, '', '#' + a); } catch (e) { /* sem histórico: tudo bem */ }
+  }
+  // Esc fecha a ficha de cima (a da pessoa fica por cima da ficha da banda).
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (C.ficha) { C.ficha = null; render(); } else if (C.fichaBanda) { C.fichaBanda = null; render(); }
+  });
 
-  // ------------------------------------------------------------------ Visão geral
   // ------------------------------------------------------------------ Pop-up do plano Banda (0060)
   var OF_FILTROS = [['todos', 'Todos'], ['quis', 'Quiseram assinar'], ['cobranca', 'Cobrança sem pagar'], ['pagou', 'Pagaram'], ['nao', 'Só "Agora não"']];
   function ofCasa(x, f) {
@@ -211,14 +229,14 @@
         kpi('Bandas', num(r.bandas), num(r.bandas_pagas) + ' em plano pago'),
         kpi('Bandas ativas na semana', num(r.bandas_ativas_7), pct(r.bandas_ativas_7, r.bandas) + '% das bandas')),
       h('section', { class: 'crm-painel' },
-        h('div', { class: 'crm-tit' }, h('h2', null, 'Saúde das contas'), h('span', { class: 'muted small' }, 'pelo último uso · toque para ver as pessoas')),
+        h('div', { class: 'crm-tit' }, h('h2', null, 'Saúde das contas'), h('span', { class: 'muted small' }, 'pelo último uso · toque para falar com o grupo')),
         h('div', { class: 'crm-barra' }, SAUDE.map(function (s) {
           var n = cont[s[0]]; if (!n) return null;
           return h('button', { class: 'crm-seg s-' + s[0], style: { flexGrow: String(n) }, title: s[1] + ': ' + n,
-            onclick: function () { C.aba = 'pessoas'; C.saude = s[0]; render(); } });
+            onclick: function () { grupoTemp(s[0]); } });
         })),
         h('div', { class: 'crm-legenda' }, SAUDE.map(function (s) {
-          return h('button', { class: 'crm-leg', onclick: function () { C.aba = 'pessoas'; C.saude = s[0]; render(); } },
+          return h('button', { class: 'crm-leg', onclick: function () { grupoTemp(s[0]); } },
             h('span', { class: 'crm-dot s-' + s[0] }), h('span', { class: 'semi hi' }, num(cont[s[0]])), ' ', s[1], h('span', { class: 'muted' }, ' · ' + s[2]));
         }))),
       h('div', { class: 'crm-duas' },
@@ -258,71 +276,206 @@
     }
   }
 
-  // ------------------------------------------------------------------ Pessoas
-  function filtradas() {
-    var q = C.q.trim().toLowerCase();
-    var l = C.pessoas.filter(function (p) {
-      if (C.saude !== 'todas' && saudeDe(p.ultimo_uso) !== C.saude) return false;
-      if (C.etapa !== 'todas' && (p.etapa || 'novo') !== C.etapa) return false;
-      switch (C.filtro) {
-        case 'lideres': if (!p.lider) return false; break;
-        case 'pagos': if (!p.plano || p.plano === 'free') return false; break;
-        case 'gratis': if (p.plano !== 'free') return false; break;
-        case 'sem_banda': if ((p.bandas || []).length) return false; break;
-        case 'sem_celular': if ((p.celulares || []).length) return false; break;
-        case 'contato': if (!p.proximo_contato) return false; break;
-      }
-      if (!q) return true;
-      return [p.nome, p.email, (p.bandas || []).map(function (b) { return b.nome; }).join(' '), (p.etiquetas || []).join(' ')]
-        .some(function (x) { return (x || '').toLowerCase().indexOf(q) >= 0; });
-    });
-    var ord = {
-      uso: function (a, b) { return new Date(b.ultimo_uso || 0) - new Date(a.ultimo_uso || 0); },
-      parado: function (a, b) { return new Date(a.ultimo_uso || 0) - new Date(b.ultimo_uso || 0); },
-      novas: function (a, b) { return new Date(b.criado_em) - new Date(a.criado_em); },
-      nome: function (a, b) { return (a.nome || '').localeCompare(b.nome || ''); },
-      engajamento: function (a, b) { return engaj(b) - engaj(a); }
-    }[C.ordem];
-    return l.sort(ord);
+  // ------------------------------------------------------------------ Situação de cada banda (0061)
+  // Pagando (Asaas ou Apple), Cortesia (plano pago que nunca passou por cobrança: liberado no painel), Atenção (atrasou
+  // ou cancelou), Em teste (7 dias da Biblioteca ou do LS Live), Teste acabou (voltou ao Grátis) e Grátis (nunca testou).
+  var SIT = [['teste', 'Em teste'], ['acabou', 'Teste acabou'], ['gratis', 'Grátis'], ['pagando', 'Pagando'], ['cortesia', 'Cortesia'], ['atencao', 'Atenção']];
+  var PAGTO = { gratis: 'Sem cobrança', aguardando: 'Aguardando o 1º pagamento', em_dia: 'Em dia', atrasado: 'Atrasado', cancelado: 'Cancelado', vencido: 'Vencido' };
+  function sitNome(k) { return (SIT.find(function (x) { return x[0] === k; }) || [0, k])[1]; }
+  function ms(t) { return t ? new Date(t).getTime() : 0; }
+  function dataDia(d) { return d ? data(String(d).length <= 10 ? d + 'T12:00:00' : d) : '—'; }
+  function prazo(t) {
+    var r = ms(t) - Date.now();
+    if (r <= 0) { var d = Math.floor(-r / DIA); return d === 0 ? 'acabou hoje' : d === 1 ? 'acabou ontem' : 'acabou há ' + d + ' dias'; }
+    if (r < DIA) return 'acaba em ' + Math.max(1, Math.round(r / 3600000)) + ' h';
+    var n = Math.ceil(r / DIA); return n === 1 ? 'falta 1 dia' : 'faltam ' + n + ' dias';
   }
-  function engaj(p) { return (p.dias_ativos_30 || 0) * 3 + (p.ensaiei_30 || 0) * 2 + (p.gravacoes_30 || 0) * 3 + (p.mensagens_30 || 0) + (p.confirmou_30 || 0) * 2; }
-
-  function pessoasView() {
-    var l = filtradas();
-    var marcadas = C.pessoas.filter(function (p) { return C.sel[p.id]; });
-    var busca = h('input', { type: 'search', value: C.q, placeholder: 'Buscar nome, e-mail, banda ou etiqueta', 'aria-label': 'Buscar pessoas',
-      oninput: function (e) { C.q = e.target.value; var pos = e.target.selectionStart; render(); var i = root.querySelector('.crm-busca input'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } } });
-    function sel(rot, val, ops, on) {
-      return h('label', { class: 'crm-sel' }, h('span', { class: 'muted small' }, rot),
-        h('select', { onchange: function (e) { on(e.target.value); render(); } }, ops.map(function (o) { return h('option', { value: o[0], selected: o[0] === val }, o[1]); })));
+  function pago(b) { return !!b.plano && b.plano !== 'free'; }
+  function lsLiveComprado(b) { return pago(b) && (!!b.ls_live_incluso || (!!b.ls_live_fonte && (!b.ls_live_ate || ms(b.ls_live_ate) > Date.now()))); }
+  /** Os testes que importam: a Biblioteca só no Grátis (no plano pago ela já vem) e o LS Live enquanto não foi comprado. */
+  function testesDe(b) {
+    var l = [];
+    if (b.biblioteca_teste_ate && !pago(b)) l.push({ nome: 'Biblioteca', ate: b.biblioteca_teste_ate });
+    if (b.ls_live_teste_ate && !lsLiveComprado(b)) l.push({ nome: 'LS Live', ate: b.ls_live_teste_ate });
+    l.forEach(function (t) { t.ativo = ms(t.ate) > Date.now(); });
+    return l;
+  }
+  function situacao(b) {
+    var t = testesDe(b), at = t.filter(function (x) { return x.ativo; }).sort(function (x, y) { return ms(x.ate) - ms(y.ate); });
+    if (pago(b)) {
+      var pl = planoNome(b.plano), ls = at.find(function (x) { return x.nome === 'LS Live'; });
+      var extra = ls ? ' · LS Live em teste, ' + prazo(ls.ate) : '';
+      var ate = b.pago_ate ? ' · vale até ' + dataDia(b.pago_ate) : '';
+      if (b.cortesia) return { k: 'cortesia', det: 'Plano ' + pl + ' liberado sem cobrança' + extra, ate: ls && ls.ate };
+      if (b.situacao_pagamento === 'atrasado') return { k: 'atencao', rot: 'Pagamento atrasado', det: pl + ate + extra };
+      if (b.situacao_pagamento === 'cancelado' || b.situacao_pagamento === 'vencido') return { k: 'atencao', rot: 'Cancelou', det: pl + ate + extra };
+      return { k: 'pagando', det: pl + (b.pago_por === 'apple' ? ' pela Apple' : b.pago_por === 'asaas' ? ' pelo site' : '') + (b.pago_ate ? ' · renova ' + dataDia(b.pago_ate) : '') + extra, ate: ls && ls.ate };
     }
+    if (at.length) return { k: 'teste', det: at.map(function (x) { return x.nome + ': ' + prazo(x.ate); }).join(' · '), ate: at[0].ate };
+    var fim = t.slice().sort(function (x, y) { return ms(y.ate) - ms(x.ate); })[0];
+    if (fim) return { k: 'acabou', det: fim.nome + ' ' + prazo(fim.ate), fim: fim.ate };
+    return { k: 'gratis', det: 'Nunca testou' };
+  }
+  function sitChip(b) { var s = situacao(b); return h('span', { class: 'crm-sit k-' + s.k }, s.rot || sitNome(s.k)); }
+  /** Barra do tempo que ainda resta (7 dias = cheia). Fica amarela nos últimos 2 dias. */
+  function barraPrazo(ate) {
+    var r = ms(ate) - Date.now(), p = Math.max(0, Math.min(100, 100 * r / (7 * DIA)));
+    return h('span', { class: 'crm-prazo' + (r < 2 * DIA ? ' curto' : ''), role: 'img', 'aria-label': prazo(ate) }, h('i', { style: { width: Math.max(r > 0 ? 3 : 0, p) + '%' } }));
+  }
+  function bandasReais() { return (C.bandas || []).filter(function (b) { return !b.interna; }); }
+  function semBanda() { return C.pessoas.filter(function (p) { return !(p.bandas || []).length; }); }
+  function membrosDe(id) { return C.pessoas.filter(function (p) { return (p.bandas || []).some(function (b) { return b.id === id; }); }); }
+  function liderDe(b) { return C.pessoas.find(function (p) { return p.id === b.lider_id; }); }
+  function achaTexto(q, l) { return l.some(function (x) { return (x || '').toLowerCase().indexOf(q) >= 0; }); }
+  var RANK = { atencao: 0, teste: 1, acabou: 2, cortesia: 3, pagando: 4, gratis: 5 };
+  var ORDENS = [['prazo', 'O que pede atenção primeiro'], ['uso', 'Usou mais recente'], ['pessoas', 'Mais pessoas'], ['novas', 'Mais novas'], ['nome', 'Nome']];
+  function ordemBandas(o) {
+    return {
+      prazo: function (a, b) {
+        var x = situacao(a), y = situacao(b);
+        if (RANK[x.k] !== RANK[y.k]) return RANK[x.k] - RANK[y.k];
+        if (x.k === 'teste') return ms(x.ate) - ms(y.ate);
+        if (x.k === 'acabou') return ms(y.fim) - ms(x.fim);
+        return ms(b.ultimo_uso) - ms(a.ultimo_uso);
+      },
+      uso: function (a, b) { return ms(b.ultimo_uso) - ms(a.ultimo_uso); },
+      pessoas: function (a, b) { return (b.pessoas || 0) - (a.pessoas || 0); },
+      novas: function (a, b) { return ms(b.criada_em) - ms(a.criada_em); },
+      nome: function (a, b) { return (a.nome || '').localeCompare(b.nome || ''); }
+    }[o] || function () { return 0; };
+  }
+
+  // ------------------------------------------------------------------ Bandas (o cliente; as pessoas ficam dentro)
+  function bandasView() {
+    var q = C.q.trim().toLowerCase(), filtro = C.sit || 'todas', todas = bandasReais();
+    var cont = { todas: todas.length, sembanda: semBanda().length };
+    SIT.forEach(function (s) { cont[s[0]] = todas.filter(function (b) { return situacao(b).k === s[0]; }).length; });
+    var textoMembros = {};
+    if (q) C.pessoas.forEach(function (p) { (p.bandas || []).forEach(function (b) { textoMembros[b.id] = (textoMembros[b.id] || '') + ' ' + p.nome + ' ' + p.email; }); });
+    var B = todas.filter(function (b) {
+      if (filtro !== 'todas' && situacao(b).k !== filtro) return false;
+      return !q || achaTexto(q, [b.nome, b.lider_nome, b.lider_email, textoMembros[b.id]]);
+    }).sort(ordemBandas(C.ordemB || 'prazo'));
+    var soltas = semBanda().filter(function (p) { return !q || achaTexto(q, [p.nome, p.email]); });
+    var achadas = q && filtro !== 'sembanda' ? C.pessoas.filter(function (p) { return achaTexto(q, [p.nome, p.email]); }) : [];
+    var busca = h('input', { type: 'search', value: C.q, placeholder: 'Buscar banda, pessoa ou e-mail', 'aria-label': 'Buscar bandas e pessoas',
+      oninput: function (e) { C.q = e.target.value; var pos = e.target.selectionStart; render(); var i = root.querySelector('.crm-busca input'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } } });
+    var chips = [['todas', 'Todas']].concat(SIT).concat([['sembanda', 'Contas sem banda']]);
+    var n = filtro === 'sembanda' ? soltas.length : B.length;
     return [
       h('div', { class: 'crm-filtros' },
         h('label', { class: 'adm-search crm-busca' }, h('span', { html: icon('search', 18) }), busca),
-        h('div', { class: 'crm-sels' },
-          sel('Saúde', C.saude, [['todas', 'Todas']].concat(SAUDE.map(function (s) { return [s[0], s[1]]; })), function (v) { C.saude = v; }),
-          sel('Etapa', C.etapa, [['todas', 'Todas']].concat(ETAPAS), function (v) { C.etapa = v; }),
-          sel('Mostrar', C.filtro, [['todos', 'Todas as pessoas'], ['lideres', 'Só líderes'], ['pagos', 'Em banda paga'], ['gratis', 'Só no Grátis'],
-            ['sem_banda', 'Sem banda'], ['sem_celular', 'Sem notificação no celular'], ['contato', 'Com contato marcado']], function (v) { C.filtro = v; }),
-          sel('Ordem', C.ordem, [['uso', 'Usou mais recente'], ['parado', 'Mais tempo parado'], ['engajamento', 'Mais engajados'], ['novas', 'Contas mais novas'], ['nome', 'Nome']], function (v) { C.ordem = v; }))),
+        h('div', { class: 'crm-chips', role: 'group', 'aria-label': 'Situação' }, chips.map(function (c) {
+          return h('button', { class: 'chiptog' + (filtro === c[0] ? ' on' : ''), 'aria-pressed': String(filtro === c[0]), onclick: function () { C.sit = c[0]; render(); } },
+            c[1] + ' (' + num(cont[c[0]]) + ')');
+        }))),
       h('div', { class: 'crm-acoes' },
-        h('label', { class: 'row small', style: { gap: '8px' } },
-          h('input', { type: 'checkbox', checked: l.length > 0 && l.every(function (p) { return C.sel[p.id]; }), 'aria-label': 'Marcar todas da lista',
-            onchange: function (e) { l.forEach(function (p) { if (e.target.checked) C.sel[p.id] = true; else delete C.sel[p.id]; }); render(); } }),
-          h('span', null, l.length + (l.length === 1 ? ' pessoa' : ' pessoas') + (marcadas.length ? ' · ' + marcadas.length + ' marcada' + (marcadas.length === 1 ? '' : 's') : ''))),
-        h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
-          marcadas.length ? h('button', { class: 'btn crm-btn', onclick: function () { irComunicar(marcadas); } }, ic('send', 15), 'Comunicar (recado, notificação, e-mail)') : null,
-          marcadas.length ? h('button', { class: 'btn2 crm-btn', onclick: function () { copiarEmails(marcadas); } }, ic('copy', 15), 'Copiar e-mails') : null,
-          marcadas.length ? h('button', { class: 'btn2 crm-btn', onclick: function () { C.sel = {}; render(); } }, 'Desmarcar') : null,
-          h('button', { class: 'btn2 crm-btn', onclick: function () { exportar(l); } }, ic('download', 15), 'Planilha'))),
-      l.length ? h('div', { class: 'crm-tabela crm-pessoas' },
-        h('div', { class: 'crm-th' }, h('span'), h('span', null, 'Pessoa'), h('span', null, 'Último uso'), h('span', null, 'Uso no mês'),
-          h('span', null, 'Escalas'), h('span', null, 'Ensaio e voz'), h('span', null, 'Etapa')),
-        l.slice(0, 300).map(linhaPessoa)) : h('div', { class: 'crm-vazio' }, h('div', { class: 'semi hi' }, 'Ninguém com esses filtros'),
-          h('button', { class: 'btn2', onclick: function () { C.q = ''; C.saude = 'todas'; C.etapa = 'todas'; C.filtro = 'todos'; render(); } }, 'Limpar os filtros')),
-      l.length > 300 ? h('div', { class: 'muted small' }, 'Mostrando 300 de ' + l.length + '. Use a busca ou os filtros para achar alguém.') : null];
+        h('span', { class: 'muted small' }, filtro === 'sembanda' ? n + (n === 1 ? ' conta sem banda' : ' contas sem banda') : n + (n === 1 ? ' banda' : ' bandas')),
+        h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+          filtro === 'sembanda' ? null : h('label', { class: 'crm-ordem' }, h('span', { class: 'muted small' }, 'Ordem'),
+            h('select', { onchange: function (e) { C.ordemB = e.target.value; render(); } }, ORDENS.map(function (o) { return h('option', { value: o[0], selected: o[0] === (C.ordemB || 'prazo') }, o[1]); }))),
+          h('button', { class: 'btn2 crm-btn', onclick: function () { exportarBandas(B); } }, ic('download', 15), 'Planilha das bandas'),
+          h('button', { class: 'btn2 crm-btn', onclick: function () { exportar(C.pessoas); } }, ic('download', 15), 'Planilha das pessoas'))),
+      filtro === 'sembanda'
+        ? (soltas.length ? h('div', { class: 'crm-painel' }, h('div', { class: 'muted small' }, 'Criaram a conta e ainda não entraram nem criaram uma banda.'), listaPessoas(soltas))
+          : h('div', { class: 'crm-vazio' }, h('div', { class: 'muted' }, 'Todo mundo já está numa banda.')))
+        : B.length ? h('div', { class: 'crm-tabela crm-bandas2' },
+            h('div', { class: 'crm-th' }, h('span', null, 'Banda'), h('span', null, 'Situação'), h('span', null, 'Uso'), h('span', null, 'Pessoas'), h('span', null, 'Repertório')),
+            B.slice(0, 300).map(linhaBanda))
+          : h('div', { class: 'crm-vazio' }, h('div', { class: 'semi hi' }, 'Nenhuma banda com esses filtros'),
+              h('button', { class: 'btn2', onclick: function () { C.q = ''; C.sit = 'todas'; render(); } }, 'Limpar os filtros')),
+      achadas.length ? h('section', { class: 'crm-painel' },
+        h('div', { class: 'crm-tit' }, h('h2', null, 'Pessoas encontradas', h('span', { class: 'crm-cont' }, String(achadas.length)))),
+        listaPessoas(achadas.slice(0, 40))) : null];
+  }
+  function linhaBanda(b) {
+    var s = situacao(b);
+    function abrir() { abrirBanda(b.id); }
+    return h('div', { class: 'crm-tr crm-click', tabindex: '0', role: 'button', onclick: abrir, onkeydown: function (e) { if (e.key === 'Enter') abrir(); } },
+      h('span', { class: 'crm-quem' }, h('span', { class: 'semi hi ell' }, b.nome),
+        h('span', { class: 'muted small ell' }, (b.lider_nome || 'Sem líder') + (b.lider_email ? ' · ' + b.lider_email : ''))),
+      h('span', { class: 'crm-col2' }, sitChip(b), h('span', { class: 'small ' + (s.k === 'teste' || s.k === 'atencao' ? 'crm-forte' : 'muted') }, s.det),
+        s.ate && ms(s.ate) > Date.now() ? barraPrazo(s.ate) : null),
+      h('span', { class: 'crm-col2' }, saudeChip(b.ultimo_uso), h('span', { class: 'muted small' }, haDias(b.ultimo_uso))),
+      h('span', { class: 'crm-col2 tab' }, h('span', null, h('b', { class: 'hi' }, num(b.pessoas)), b.pessoas === 1 ? ' pessoa' : ' pessoas'),
+        h('span', { class: 'muted small' }, num(b.ativos_7) + ' na semana')),
+      h('span', { class: 'crm-col2 tab' }, h('span', null, num(b.musicas) + (b.musicas === 1 ? ' música' : ' músicas')),
+        h('span', { class: 'muted small' }, b.da_biblioteca ? num(b.da_biblioteca) + ' da Biblioteca' : 'nenhuma da Biblioteca')));
+  }
+  function listaPessoas(l) {
+    return h('div', { class: 'crm-lista' }, l.map(function (p) {
+      return h('button', { class: 'crm-item', onclick: function () { abrirFicha(p.id); } },
+        h('span', { class: 'grow', style: { minWidth: 0, textAlign: 'left' } },
+          h('span', { class: 'crm-nome' }, h('span', { class: 'semi hi ell' }, p.nome, p.lider ? h('span', { class: 'crm-lider', title: 'Líder', html: icon('crown', 13) }) : null), dispositivos(p)),
+          h('span', { class: 'muted small ell', style: { display: 'block' } }, ((p.bandas || []).map(function (b) { return b.nome; }).join(', ') || 'Sem banda') + ' · ' + p.email)),
+        h('span', { class: 'crm-col2', style: { alignItems: 'flex-end' } }, saudeChip(p.ultimo_uso), h('span', { class: 'muted tiny' }, haDias(p.ultimo_uso))));
+    }));
+  }
+  function exportarBandas(l) {
+    var cab = ['Banda', 'Líder', 'E-mail do líder', 'Situação', 'Detalhe', 'Plano', 'Pagamento', 'Vale até', 'Teste da Biblioteca até', 'Teste do LS Live até',
+      'Pessoas', 'Usaram na semana', 'Último uso', 'Músicas', 'Da Biblioteca', 'Criada'];
+    var linhas = l.map(function (b) {
+      var s = situacao(b);
+      return [b.nome, b.lider_nome, b.lider_email, s.rot || sitNome(s.k), s.det, planoNome(b.plano),
+        b.cortesia ? 'Cortesia' : b.pago_por === 'apple' ? 'Apple' : b.pago_por === 'asaas' ? 'Site (Asaas)' : '', b.pago_ate ? dataDia(b.pago_ate) : '',
+        b.biblioteca_teste_ate ? dataHora(b.biblioteca_teste_ate) : '', b.ls_live_teste_ate ? dataHora(b.ls_live_teste_ate) : '',
+        b.pessoas, b.ativos_7, b.ultimo_uso ? new Date(b.ultimo_uso).toLocaleString('pt-BR') : '', b.musicas, b.da_biblioteca, data(b.criada_em)];
+    });
+    baixarCsv('crm-bandas', cab, linhas);
   }
 
+  // ------------------------------------------------------------------ Ficha da banda
+  function abrirBanda(id) { C.fichaBanda = id; C.ficha = null; render(); }
+  function bandaFichaView() {
+    var b = (C.bandas || []).find(function (x) { return x.id === C.fichaBanda; });
+    if (!b) return null;
+    var s = situacao(b), testes = testesDe(b), lider = liderDe(b);
+    var M = membrosDe(b.id).sort(function (x, y) {
+      var lx = papel(x) === 'leader', ly = papel(y) === 'leader';
+      return lx !== ly ? (lx ? -1 : 1) : ms(y.ultimo_uso) - ms(x.ultimo_uso);
+    });
+    function papel(p) { var m = (p.bandas || []).find(function (x) { return x.id === b.id; }); return m && m.papel; }
+    function fechar() { C.fichaBanda = null; render(); }
+    var ls = lsLiveComprado(b) ? (b.ls_live_incluso ? 'Incluso no plano ' + planoNome(b.plano) : 'Comprado' + (b.ls_live_ate ? ', vale até ' + data(b.ls_live_ate) : ', sem prazo')) : null;
+    return h('div', { class: 'crm-fundo', onclick: function (e) { if (e.target.classList.contains('crm-fundo')) fechar(); } },
+      h('aside', { class: 'crm-ficha', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Banda ' + b.nome },
+        h('div', { class: 'crm-ficha-top' },
+          h('div', { class: 'grow', style: { minWidth: 0 } },
+            h('h2', { class: 'ell' }, b.nome),
+            h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } }, sitChip(b), h('span', { class: 'muted small' }, s.det))),
+          h('button', { class: 'crm-x', 'aria-label': 'Fechar', html: icon('x', 20), onclick: fechar })),
+        h('div', { class: 'crm-ficha-corpo' },
+          h('div', { class: 'crm-contato' },
+            lider ? h('button', { class: 'btn crm-btn', onclick: function () { irComunicar([lider]); } }, ic('send', 15), 'Falar com o líder') : null,
+            M.length ? h('button', { class: 'btn2 crm-btn', onclick: function () { irComunicar(M); } }, ic('send', 15), 'Falar com a banda toda') : null,
+            M.length ? h('button', { class: 'btn2 crm-btn', onclick: function () { copiarEmails(M); } }, ic('copy', 15), 'Copiar e-mails') : null),
+          h('section', null, h('h3', null, 'Testes grátis'),
+            testes.length ? h('div', { class: 'crm-testes' }, testes.map(function (t) {
+              return h('div', { class: 'crm-teste' },
+                h('div', { class: 'row', style: { justifyContent: 'space-between', gap: '8px' } },
+                  h('span', { class: 'semi hi' }, t.nome), h('span', { class: 'small ' + (t.ativo ? 'crm-forte' : 'muted') }, prazo(t.ate))),
+                t.ativo ? barraPrazo(t.ate) : null,
+                h('span', { class: 'muted tiny' }, (t.ativo ? 'Termina ' : 'Terminou ') + dataHora(t.ate)));
+            })) : h('div', { class: 'muted small' }, pago(b) ? 'Sem teste em andamento. O plano pago já inclui a Biblioteca.' : 'Esta banda não tem teste grátis.'),
+            ls ? h('div', { class: 'small', style: { marginTop: '10px' } }, h('span', { class: 'semi hi' }, 'LS Live: '), ls) : null),
+          h('dl', { class: 'crm-dados' },
+            dado('Plano', planoNome(b.plano)),
+            dado('Pagamento', b.cortesia ? 'Cortesia (liberado no painel, sem cobrança)' : b.pago_por === 'apple' ? 'Assinatura pela Apple (iPhone)'
+              : b.pago_por === 'asaas' ? 'Assinatura pelo site' : 'Nenhum'),
+            pago(b) && !b.cortesia ? dado('Situação', PAGTO[b.situacao_pagamento] || b.situacao_pagamento || '—') : null,
+            b.pago_ate ? dado('Vale até', dataDia(b.pago_ate)) : null,
+            dado('Criada', data(b.criada_em) + ' (' + haDias(b.criada_em) + ')'),
+            dado('Líder', (b.lider_nome || '—') + (b.lider_email ? '\n' + b.lider_email : '')),
+            dado('Espaço', bytes(b.espaco_usado) + ' de ' + bytes(b.espaco_limite))),
+          h('div', { class: 'crm-mini' },
+            mini('Pessoas', b.pessoas), mini('Usaram na semana', b.ativos_7), mini('Usaram no mês', b.ativos_30),
+            mini('Músicas', b.musicas), mini('Da Biblioteca', b.da_biblioteca), mini('Com multitrack', b.com_multitrack),
+            mini('Escalas no mês', b.escalas_30), mini('Escalas futuras', b.escalas_futuras), mini('Gravações no mês', b.gravacoes_30)),
+          h('section', null, h('h3', null, 'Pessoas (' + M.length + ')'),
+            M.length ? listaPessoas(M) : h('div', { class: 'muted small' }, 'Ninguém nesta banda.')))));
+    function dado(k, v) { return [h('dt', null, k), h('dd', { style: { whiteSpace: 'pre-line' } }, v)]; }
+    function mini(k, v) { return h('div', null, h('b', { class: 'hi tab' }, num(v)), h('span', { class: 'muted tiny' }, k)); }
+  }
   // Onde a pessoa usa: de onde abriu o app (app_ping, 0051) + onde a notificação está ligada (push_tokens).
   // O iPhone da loja (até a 1.0.5) não avisa quando abre: ali só aparece se a notificação estiver ligada.
   var DISP = [['site', 'Web', 'globe'], ['android', 'Android', 'phone'], ['ios', 'iPhone', 'phone']];
@@ -332,29 +485,6 @@
     var l = DISP.filter(function (d) { return tem[d[0]]; });
     if (!l.length) return h('span', { class: 'crm-disps' }, h('span', { class: 'crm-disp vazio', title: 'Ainda não sabemos de onde esta pessoa usa' }, '?'));
     return h('span', { class: 'crm-disps' }, l.map(function (d) { return h('span', { class: 'crm-disp d-' + d[0], title: 'Usa no ' + d[1] }, ic(d[2], 11), d[1]); }));
-  }
-
-  function linhaPessoa(p) {
-    var bandas = (p.bandas || []).map(function (b) { return b.nome + (b.papel === 'leader' ? ' (líder)' : ''); }).join(', ');
-    var hoje = new Date().toISOString().slice(0, 10);
-    return h('div', { class: 'crm-tr crm-click' + (C.sel[p.id] ? ' sel' : ''), tabindex: '0', role: 'button',
-      onclick: function (e) { if (e.target.closest('input')) return; abrirFicha(p.id); },
-      onkeydown: function (e) { if (e.key === 'Enter') abrirFicha(p.id); } },
-      h('span', null, h('input', { type: 'checkbox', checked: !!C.sel[p.id], 'aria-label': 'Marcar ' + p.nome,
-        onchange: function (e) { if (e.target.checked) C.sel[p.id] = true; else delete C.sel[p.id]; render(); } })),
-      h('span', { class: 'crm-quem' },
-        h('span', { class: 'crm-nome' }, h('span', { class: 'semi hi ell' }, p.nome, p.lider ? h('span', { class: 'crm-lider', title: 'Líder', html: icon('crown', 13) }) : null), dispositivos(p)),
-        h('span', { class: 'muted small ell' }, bandas || 'Sem banda'),
-        h('span', { class: 'muted tiny ell' }, p.email)),
-      h('span', { class: 'crm-col2' }, saudeChip(p.ultimo_uso), h('span', { class: 'muted small' }, haDias(p.ultimo_uso)),
-        (p.celulares || []).length ? h('span', { class: 'muted tiny', title: 'Notificação ligada no celular' }, ic('bell', 12), ' ' + p.celulares.map(function (c) { return c === 'ios' ? 'iPhone' : 'Android'; }).join(', ')) : null),
-      h('span', { class: 'crm-col2 tab' }, h('span', null, h('b', { class: 'hi' }, String(p.dias_ativos_30 || 0)), ' dias'), h('span', { class: 'muted small' }, (p.mensagens_30 || 0) + ' mensagens')),
-      h('span', { class: 'crm-col2 tab' }, h('span', null, (p.confirmou_30 || 0) + ' confirmou'),
-        h('span', { class: 'small', style: { color: p.sem_resposta ? 'var(--warn)' : 'var(--muted)' } }, (p.sem_resposta || 0) + ' sem resposta' + (p.recusou_30 ? ' · ' + p.recusou_30 + ' não pôde' : ''))),
-      h('span', { class: 'crm-col2 tab' }, h('span', null, (p.ensaiei_30 || 0) + ' ensaiou'), h('span', { class: 'muted small' }, (p.gravacoes_30 || 0) + ' gravou no mês · ' + (p.gravacoes || 0) + ' no total')),
-      h('span', { class: 'crm-col2' }, h('span', { class: 'crm-etapa e-' + (p.etapa || 'novo') }, etapaNome(p.etapa || 'novo')),
-        p.proximo_contato ? h('span', { class: 'small', style: { color: p.proximo_contato <= hoje ? 'var(--warn)' : 'var(--muted)' } }, 'contato ' + data(p.proximo_contato + 'T12:00:00')) : null,
-        (p.etiquetas || []).length ? h('span', { class: 'crm-tags' }, p.etiquetas.map(function (t) { return h('span', null, t); })) : null));
   }
 
   function copiarEmails(l) {
@@ -370,8 +500,11 @@
         data(p.criado_em), p.dias_ativos_30, p.aberturas_30, p.escalas_30, p.confirmou_30, p.sem_resposta, p.ensaiei_30, p.gravacoes_30, p.gravacoes, p.mensagens_30,
         p.musicas_criadas, DISP.filter(function (d) { return (p.plataformas || []).concat(p.celulares || []).indexOf(d[0]) >= 0; }).map(function (d) { return d[1]; }).join(' / '), (p.celulares || []).join(' / '), etapaNome(p.etapa || 'novo'), (p.etiquetas || []).join(' / '), p.proximo_contato || '', p.notas];
     });
+    baixarCsv('crm-pessoas', cab, linhas);
+  }
+  function baixarCsv(nome, cab, linhas) {
     var csv = '﻿' + [cab].concat(linhas).map(function (r) { return r.map(function (c) { c = c === null || c === undefined ? '' : String(c); return /[;"\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(';'); }).join('\n');
-    var a = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: 'crm-pessoas-' + new Date().toISOString().slice(0, 10) + '.csv' });
+    var a = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: nome + '-' + new Date().toISOString().slice(0, 10) + '.csv' });
     document.body.appendChild(a); a.click(); a.remove();
   }
 
@@ -400,7 +533,7 @@
       }
       mapa = h('div', { class: 'crm-mapa', role: 'img', 'aria-label': 'Dias em que abriu o app nos últimos 90 dias' }, cels);
     }
-    return h('div', { class: 'crm-fundo', onclick: function (e) { if (e.target.classList.contains('crm-fundo')) fechar(); }, onkeydown: function (e) { if (e.key === 'Escape') fechar(); } },
+    return h('div', { class: 'crm-fundo', onclick: function (e) { if (e.target.classList.contains('crm-fundo')) fechar(); } },
       h('aside', { class: 'crm-ficha', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Ficha de ' + p.nome },
         h('div', { class: 'crm-ficha-top' },
           h('div', { class: 'grow', style: { minWidth: 0 } },
@@ -423,10 +556,18 @@
           h('dl', { class: 'crm-dados' },
             dado('Conta criada', data(p.criado_em) + ' (' + haDias(p.criado_em) + ')'),
             dado('Último login', p.ultimo_login ? dataHora(p.ultimo_login) : '—'),
-            dado('Bandas', (p.bandas || []).length ? (p.bandas || []).map(function (b) { return b.nome + ' · ' + planoNome(b.plano) + (b.papel === 'leader' ? ' · líder' : ''); }).join('\n') : 'Nenhuma'),
             dado('Funções', [].concat.apply([], (p.bandas || []).map(function (b) { return b.funcoes || []; })).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ') || '—'),
             dado('Onde usa', ((p.plataformas || []).map(function (x) { return x === 'ios' ? 'iPhone' : x === 'android' ? 'Android' : 'Site'; }).join(', ') || '—') + (p.versao ? ' · versão ' + p.versao : '')),
             dado('Notificação', (p.celulares || []).length ? 'Ligada (' + p.celulares.map(function (c) { return c === 'ios' ? 'iPhone' : 'Android'; }).join(', ') + ')' : 'Não ligada')),
+          h('section', null, h('h3', null, (p.bandas || []).length === 1 ? 'Banda' : 'Bandas'),
+            (p.bandas || []).length ? h('div', { class: 'crm-lista' }, p.bandas.map(function (pb) {
+              var b = (C.bandas || []).find(function (x) { return x.id === pb.id; });
+              return h('button', { class: 'crm-item', onclick: function () { if (b) abrirBanda(b.id); } },
+                h('span', { class: 'grow', style: { minWidth: 0, textAlign: 'left' } },
+                  h('span', { class: 'semi hi ell', style: { display: 'block' } }, pb.nome + (pb.papel === 'leader' ? ' · líder' : '')),
+                  h('span', { class: 'muted small', style: { display: 'block' } }, b ? situacao(b).det : planoNome(pb.plano))),
+                b ? sitChip(b) : null);
+            })) : h('div', { class: 'muted small' }, 'Ainda não entrou nem criou uma banda.')),
           h('div', { class: 'crm-mini' },
             mini('Dias de uso no mês', p.dias_ativos_30), mini('Aberturas no mês', p.aberturas_30), mini('Escalas no mês', p.escalas_30),
             mini('Confirmou', p.confirmou_30), mini('Sem resposta', p.sem_resposta), mini('Ensaiei', p.ensaiei_30),
@@ -475,79 +616,145 @@
     function mini(k, v) { return h('div', null, h('b', { class: 'hi tab' }, num(v)), h('span', { class: 'muted tiny' }, k)); }
   }
 
-  // ------------------------------------------------------------------ Bandas
-  function bandasView() {
-    var B = C.bandas.slice().sort(function (a, b) { return new Date(b.ultimo_uso || 0) - new Date(a.ultimo_uso || 0); });
-    return [h('div', { class: 'muted small' }, B.length + ' bandas. Saúde pelo uso mais recente de qualquer pessoa da banda.'),
-      h('div', { class: 'crm-tabela crm-bandas' },
-        h('div', { class: 'crm-th' }, h('span', null, 'Banda'), h('span', null, 'Plano'), h('span', null, 'Pessoas'), h('span', null, 'Último uso'),
-          h('span', null, 'Repertório'), h('span', null, 'Escalas'), h('span', null, 'No mês'), h('span', null, 'Espaço')),
-        B.map(function (b) {
-          var pago = b.plano && b.plano !== 'free';
-          return h('div', { class: 'crm-tr crm-click', tabindex: '0', role: 'button', onclick: function () { C.aba = 'pessoas'; C.q = b.nome; C.saude = 'todas'; C.filtro = 'todos'; render(); } },
-            h('span', { class: 'crm-quem' }, h('span', { class: 'semi hi ell' }, b.nome),
-              h('span', { class: 'muted small ell' }, (b.lider_nome || 'Sem líder') + (b.lider_email ? ' · ' + b.lider_email : '')),
-              h('span', { class: 'muted tiny' }, 'criada ' + data(b.criada_em))),
-            h('span', { class: 'crm-col2' }, h('span', { class: 'adm-plan p-' + b.plano }, planoNome(b.plano)),
-              pago && b.situacao_pagamento && b.situacao_pagamento !== 'em_dia' && b.situacao_pagamento !== 'gratis' ? h('span', { class: 'small', style: { color: 'var(--warn)' } }, b.situacao_pagamento) : null,
-              b.pago_ate ? h('span', { class: 'muted tiny' }, 'até ' + data(b.pago_ate + 'T12:00:00')) : null),
-            h('span', { class: 'crm-col2 tab' }, h('span', null, h('b', { class: 'hi' }, String(b.pessoas)), ' pessoas'), h('span', { class: 'muted small' }, b.ativos_7 + ' na semana · ' + b.ativos_30 + ' no mês')),
-            h('span', { class: 'crm-col2' }, saudeChip(b.ultimo_uso), h('span', { class: 'muted small' }, haDias(b.ultimo_uso))),
-            h('span', { class: 'crm-col2 tab' }, h('span', null, b.musicas + ' músicas'), h('span', { class: 'muted small' }, b.com_multitrack + ' com multitrack' + (b.da_biblioteca ? ' · ' + b.da_biblioteca + ' da biblioteca' : ''))),
-            h('span', { class: 'crm-col2 tab' }, h('span', null, b.escalas_30 + ' no mês · ' + b.escalas_futuras + ' futuras'),
-              h('span', { class: 'muted small' }, b.confirmacao_30 === null || b.confirmacao_30 === undefined ? 'sem respostas' : b.confirmacao_30 + '% confirmadas')),
-            h('span', { class: 'crm-col2 tab' }, h('span', null, b.gravacoes_30 + ' gravações'), h('span', { class: 'muted small' }, b.mensagens_30 + ' mensagens')),
-            h('span', { class: 'crm-col2 tab' }, h('span', null, bytes(b.espaco_usado)), h('span', { class: 'muted small' }, 'de ' + bytes(b.espaco_limite))));
-        }))];
-  }
-
-  // ------------------------------------------------------------------ Acompanhar
-  function listasAcompanhar() {
+  // ------------------------------------------------------------------ Hoje: só o que pede ação
+  function listasHoje() {
     var hoje = new Date().toISOString().slice(0, 10), em7 = new Date(Date.now() + 7 * DIA).toISOString().slice(0, 10);
-    var P = C.pessoas;
-    var pagasParadas = (C.bandas || []).filter(function (b) { return b.plano !== 'free' && (dias(b.ultimo_uso) === null || dias(b.ultimo_uso) > 7); });
+    var P = C.pessoas, B = bandasReais(), agora = Date.now();
+    function sit(k) { return B.filter(function (b) { return situacao(b).k === k; }); }
+    function det(b) { return situacao(b).det; }
     return [
+      { id: 'acabando', banda: true, tit: 'Teste grátis acabando', desc: 'Acaba em até 2 dias. É a melhor hora para falar com o líder sobre assinar.',
+        itens: sit('teste').filter(function (b) { return ms(situacao(b).ate) - agora <= 2 * DIA; }).sort(ordemBandas('prazo')), extra: det },
+      { id: 'acabou', banda: true, tit: 'Teste acabou e não assinou', desc: 'O teste terminou nos últimos 7 dias e a banda voltou ao Grátis.',
+        itens: sit('acabou').filter(function (b) { return agora - ms(situacao(b).fim) <= 7 * DIA; }).sort(ordemBandas('prazo')), extra: det },
+      { id: 'atencao', banda: true, tit: 'Pagamento com problema', desc: 'Atrasou ou cancelou. O plano ainda vale até a data mostrada.',
+        itens: sit('atencao'), extra: function (b) { return situacao(b).rot; } },
+      { id: 'pagas', banda: true, tit: 'Pagam e não usaram na semana', desc: 'Bandas pagas (ou de cortesia) em que ninguém usou nos últimos 7 dias.',
+        itens: B.filter(function (b) { var k = situacao(b).k; return (k === 'pagando' || k === 'cortesia') && (dias(b.ultimo_uso) === null || dias(b.ultimo_uso) > 7); }),
+        extra: function (b) { return 'último uso ' + haDias(b.ultimo_uso); } },
       { id: 'contato', tit: 'Contatos marcados', desc: 'Próximo contato para hoje ou nos próximos 7 dias.',
         itens: P.filter(function (p) { return p.proximo_contato && p.proximo_contato <= em7; }).sort(function (a, b) { return a.proximo_contato < b.proximo_contato ? -1 : 1; }),
-        extra: function (p) { return (p.proximo_contato <= hoje ? 'para hoje' : 'em ' + data(p.proximo_contato + 'T12:00:00')); } },
-      { id: 'lideres', tit: 'Líderes parados', desc: 'Líderes que não usam há mais de 14 dias: a banda inteira depende deles.',
+        extra: function (p) { return p.proximo_contato <= hoje ? 'para hoje' : 'em ' + dataDia(p.proximo_contato); } },
+      { id: 'lideres', tit: 'Líderes parados', desc: 'Não usam há mais de 14 dias: a banda inteira depende deles.',
         itens: P.filter(function (p) { return p.lider && (dias(p.ultimo_uso) === null || dias(p.ultimo_uso) > 14); }),
         extra: function (p) { return 'parado ' + haDias(p.ultimo_uso); } },
-      { id: 'sembanda', tit: 'Contas novas sem banda', desc: 'Criaram a conta há mais de 1 dia e ainda não entraram nem criaram banda.',
+      { id: 'sembanda', tit: 'Contas novas sem banda', desc: 'Criaram a conta há mais de 1 dia e ainda não entraram nem criaram uma banda.',
         itens: P.filter(function (p) { return !(p.bandas || []).length && dias(p.criado_em) >= 1 && dias(p.criado_em) <= 60; }),
         extra: function (p) { return 'conta ' + haDias(p.criado_em); } },
       { id: 'esfriando', tit: 'Começando a esfriar', desc: 'Usavam e pararam entre 8 e 21 dias atrás: o melhor momento para um recado.',
         itens: P.filter(function (p) { return saudeDe(p.ultimo_uso) === 'esfriando' && (p.bandas || []).length; }),
         extra: function (p) { return 'último uso ' + haDias(p.ultimo_uso); } },
-      { id: 'resposta', tit: 'Escala sem resposta', desc: 'Estão escaladas em escalas futuras e ainda não confirmaram.',
+      { id: 'resposta', tit: 'Escala sem resposta', desc: 'Estão em escalas futuras e ainda não confirmaram.',
         itens: P.filter(function (p) { return p.sem_resposta > 0; }).sort(function (a, b) { return b.sem_resposta - a.sem_resposta; }),
         extra: function (p) { return p.sem_resposta + (p.sem_resposta === 1 ? ' escala' : ' escalas'); } },
       { id: 'celular', tit: 'Sem notificação no celular', desc: 'Usam o app mas não recebem avisos: não ficam sabendo de escala nem de conversa.',
         itens: P.filter(function (p) { return !(p.celulares || []).length && saudeDe(p.ultimo_uso) === 'ativa'; }),
-        extra: function () { return 'ativa, sem aviso'; } },
-      { id: 'pagas', tit: 'Bandas pagas sem uso na semana', desc: 'Estão pagando e ninguém da banda usou nos últimos 7 dias.', bandas: true,
-        itens: pagasParadas, extra: function (b) { return 'último uso ' + haDias(b.ultimo_uso); } }];
+        extra: function () { return 'ativa, sem aviso'; } }];
   }
-  function acompanharView() {
-    var ls = listasAcompanhar();
-    ls = ls.filter(function (L) { return L.itens.length; }).concat(ls.filter(function (L) { return !L.itens.length; }));
-    return ls.map(function (L) {
-      return h('section', { class: 'crm-painel' },
-        h('div', { class: 'crm-tit' }, h('h2', null, L.tit, h('span', { class: 'crm-cont' }, String(L.itens.length))),
-          !L.bandas && L.itens.length ? h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
-            h('button', { class: 'btn2 crm-btn', onclick: function () { irComunicar(L.itens); } }, ic('send', 15), 'Comunicar com todos')) : null),
-        h('div', { class: 'muted small' }, L.desc),
-        L.itens.length ? h('div', { class: 'crm-lista' }, L.itens.slice(0, 40).map(function (x) {
-          return h('button', { class: 'crm-item', onclick: function () {
-            if (L.bandas) { C.aba = 'pessoas'; C.q = x.nome; C.saude = 'todas'; C.filtro = 'todos'; render(); } else abrirFicha(x.id);
-          } },
-            h('span', { class: 'grow', style: { minWidth: 0, textAlign: 'left' } },
-              h('span', { class: 'semi hi ell', style: { display: 'block' } }, x.nome),
-              h('span', { class: 'muted small ell', style: { display: 'block' } }, L.bandas ? (x.lider_nome || '') + ' · ' + planoNome(x.plano) : ((x.bandas || []).map(function (b) { return b.nome; }).join(', ') || x.email))),
-            h('span', { class: 'small', style: { color: 'var(--warn)', whiteSpace: 'nowrap' } }, L.extra(x)));
-        }), L.itens.length > 40 ? h('div', { class: 'muted small' }, 'e mais ' + (L.itens.length - 40)) : null)
-          : h('div', { class: 'crm-ok small' }, 'Ninguém aqui agora.'));
-    });
+  /** O número da aba Hoje: testes acabando, pagamento com problema e contatos para hoje. */
+  function urgentes() {
+    var hoje = new Date().toISOString().slice(0, 10);
+    return listasHoje().reduce(function (a, L) {
+      if (L.id === 'acabando' || L.id === 'atencao') return a + L.itens.length;
+      if (L.id === 'contato') return a + L.itens.filter(function (p) { return p.proximo_contato <= hoje; }).length;
+      return a;
+    }, 0);
+  }
+  function receitaMes(l) {
+    return l.reduce(function (a, b) {
+      var p = Planos && Planos.achar ? Planos.achar(b.plano) : null, v = p && p.mensal ? p.mensal : 0;
+      if (b.ls_live_fonte === 'asaas' && !b.ls_live_incluso && lsLiveComprado(b)) v += 19.9;
+      return a + v;
+    }, 0);
+  }
+  function reais(v) { return 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function hojeView() {
+    var B = bandasReais(), ls = listasHoje();
+    function sit(k) { return B.filter(function (b) { return situacao(b).k === k; }); }
+    var teste = sit('teste'), pagando = sit('pagando'), cortesia = sit('cortesia');
+    var pessoasTeste = teste.reduce(function (a, b) { return a + (b.pessoas || 0); }, 0);
+    var acabando = ls[0].itens.length;
+    function kpi(k, v, sub, alvo) {
+      return h('button', { class: 'crm-kpi crm-click', onclick: function () { C.sit = alvo; C.q = ''; irAba('bandas'); } },
+        h('span', { class: 'k' }, k), h('span', { class: 'v' }, v), h('span', { class: 'muted small' }, sub));
+    }
+    var grupo = function (tit, L) {
+      L = L.filter(function (x) { return x.itens.length; }).concat(L.filter(function (x) { return !x.itens.length; }));
+      return [h('h2', { class: 'crm-grupo' }, tit), L.map(listaHojeView)];
+    };
+    return [
+      h('section', { class: 'crm-kpis crm-kpis4' },
+        kpi('Bandas em teste', num(teste.length), num(pessoasTeste) + (pessoasTeste === 1 ? ' pessoa usando' : ' pessoas usando'), 'teste'),
+        kpi('Teste acaba em até 2 dias', num(acabando), acabando ? 'fale com os líderes' : 'nenhum agora', 'teste'),
+        kpi('Bandas pagando', num(pagando.length), '≈ ' + reais(receitaMes(pagando)) + ' por mês', 'pagando'),
+        kpi('Cortesia', num(cortesia.length), 'plano liberado sem cobrança', 'cortesia')),
+      grupo('Bandas', ls.filter(function (L) { return L.banda; })),
+      grupo('Pessoas', ls.filter(function (L) { return !L.banda; }))];
+  }
+  function listaHojeView(L) {
+    var lideres = L.banda ? L.itens.map(liderDe).filter(Boolean) : null;
+    return h('section', { class: 'crm-painel' },
+      h('div', { class: 'crm-tit' }, h('h2', null, L.tit, h('span', { class: 'crm-cont' }, String(L.itens.length))),
+        L.itens.length ? h('button', { class: 'btn2 crm-btn', onclick: function () { irComunicar(L.banda ? lideres : L.itens); } }, ic('send', 15),
+          L.banda ? 'Falar com os líderes' : 'Falar com todos') : null),
+      h('div', { class: 'muted small' }, L.desc),
+      L.itens.length ? h('div', { class: 'crm-lista' }, L.itens.slice(0, 40).map(function (x) {
+        return h('button', { class: 'crm-item', onclick: function () { if (L.banda) abrirBanda(x.id); else abrirFicha(x.id); } },
+          h('span', { class: 'grow', style: { minWidth: 0, textAlign: 'left' } },
+            h('span', { class: 'semi hi ell', style: { display: 'block' } }, x.nome),
+            h('span', { class: 'muted small ell', style: { display: 'block' } }, L.banda
+              ? (x.lider_nome || 'Sem líder') + ' · ' + num(x.pessoas) + (x.pessoas === 1 ? ' pessoa' : ' pessoas') + ' · usou ' + haDias(x.ultimo_uso)
+              : ((x.bandas || []).map(function (b) { return b.nome; }).join(', ') || x.email)),
+            h('span', { class: 'small crm-extra-sm' }, L.extra(x))),
+          h('span', { class: 'small crm-extra' }, L.extra(x)));
+      }), L.itens.length > 40 ? h('div', { class: 'muted small' }, 'e mais ' + (L.itens.length - 40)) : null)
+        : h('div', { class: 'crm-ok small' }, 'Ninguém aqui agora.'));
+  }
+
+  // ------------------------------------------------------------------ Funil: quadro pela situação (sozinho, pelos dados)
+  var COLUNAS = [['teste', 'Em teste', 'O que acaba antes vem primeiro'], ['gratis', 'Grátis', 'O teste acabou ou nunca testou'],
+    ['pagando', 'Pagando', 'Assinatura pelo site ou pela Apple'], ['cortesia', 'Cortesia', 'Plano liberado no painel, sem cobrança'],
+    ['atencao', 'Atenção', 'Pagamento atrasado ou cancelado']];
+  function funilView() {
+    var B = bandasReais();
+    var testaram = B.filter(function (b) { return b.biblioteca_teste_ate || b.ls_live_teste_ate; });
+    var assinaram = testaram.filter(function (b) { var k = situacao(b).k; return k === 'pagando' || k === 'atencao'; });
+    var acabaram = testaram.filter(function (b) { return situacao(b).k !== 'teste'; });
+    return [
+      h('section', { class: 'crm-painel' },
+        h('div', { class: 'crm-tit' }, h('h2', null, 'Do teste ao pagamento'), h('span', { class: 'muted small' }, 'bandas que já tiveram algum teste grátis')),
+        h('div', { class: 'crm-funil' }, [['Tiveram teste', testaram.length, testaram.length], ['O teste já acabou', acabaram.length, testaram.length],
+          ['Assinaram', assinaram.length, acabaram.length]].map(function (p, i) {
+          return h('div', { class: 'crm-passo' },
+            h('div', { class: 'row', style: { justifyContent: 'space-between', gap: '8px' } }, h('span', null, p[0]),
+              h('span', { class: 'tab' }, h('b', { class: 'hi' }, num(p[1])), i ? h('span', { class: 'muted' }, ' · ' + pct(p[1], p[2]) + '% ' + (i === 2 ? 'de quem terminou o teste' : 'de quem teve teste')) : null)),
+            h('div', { class: 'crm-trilho' }, h('i', { style: { width: Math.max(p[1] ? 1.5 : 0, pct(p[1], testaram.length)) + '%' } })));
+        }))),
+      h('div', { class: 'crm-board' }, COLUNAS.map(function (c) {
+        var l = B.filter(function (b) { var k = situacao(b).k; return c[0] === 'gratis' ? k === 'gratis' || k === 'acabou' : k === c[0]; }).sort(ordemBandas('prazo'));
+        return h('section', { class: 'crm-coluna', 'aria-label': c[1] },
+          h('div', { class: 'crm-coluna-top' }, h('span', { class: 'crm-sit k-' + c[0] }, c[1]), h('span', { class: 'crm-cont' }, String(l.length))),
+          h('div', { class: 'muted tiny' }, c[2]),
+          l.slice(0, 25).map(cartaoBanda),
+          l.length > 25 ? h('button', { class: 'crm-link', onclick: function () { C.sit = c[0] === 'gratis' ? 'todas' : c[0]; C.q = ''; irAba('bandas'); } }, 'Ver todas as ' + l.length) : null,
+          !l.length ? h('div', { class: 'muted small crm-coluna-vazia' }, 'Nenhuma banda.') : null);
+      }))];
+  }
+  function cartaoBanda(b) {
+    var s = situacao(b);
+    return h('button', { class: 'crm-card', onclick: function () { abrirBanda(b.id); } },
+      h('span', { class: 'semi hi ell' }, b.nome),
+      h('span', { class: 'small ' + (s.k === 'teste' || s.k === 'atencao' ? 'crm-forte' : 'muted') }, s.rot && s.k === 'atencao' ? s.rot + ' · ' + s.det : s.det),
+      s.ate && ms(s.ate) > Date.now() ? barraPrazo(s.ate) : null,
+      h('span', { class: 'row muted tiny', style: { gap: '6px', flexWrap: 'wrap' } }, saudeChip(b.ultimo_uso),
+        num(b.pessoas) + (b.pessoas === 1 ? ' pessoa' : ' pessoas') + (b.lider_nome ? ' · ' + b.lider_nome : '')));
+  }
+
+  // ------------------------------------------------------------------ Números: visão geral + pop-up do plano Banda
+  function numerosView() {
+    return [visaoGeral(),
+      h('div', { class: 'crm-tit crm-sep' }, h('h2', null, 'Pop-up do plano Banda'), h('span', { class: 'muted small' }, 'líderes que viram o convite para assinar')),
+      popupView()];
   }
 
   // ------------------------------------------------------------------ Comunicar: recado no app, notificação e e-mail
@@ -559,6 +766,7 @@
     { id: 'temp', tit: 'Temperatura', ops: [['ativa', 'Quentes · usaram em 7 dias'], ['esfriando', 'Mornos · 8 a 21 dias'], ['risco', 'Frios · 22 a 45 dias'],
       ['parada', 'Gelados · mais de 45 dias'], ['nunca', 'Nunca usaram']] },
     { id: 'plano', tit: 'Plano', ops: [['pago', 'Banda paga'], ['gratis', 'Só no Grátis'], ['sem_banda', 'Sem banda']] },
+    { id: 'sitb', tit: 'Situação da banda', ops: [['s_teste', 'Em teste'], ['s_acabou', 'Teste acabou'], ['s_pagando', 'Pagando'], ['s_cortesia', 'Cortesia'], ['s_atencao', 'Atenção']] },
     { id: 'situacao', tit: 'Situação', ops: [['nova', 'Conta nova (até 7 dias)'], ['sem_resposta', 'Escala sem resposta'], ['nao_ensaiou', 'Escalados que não marcaram Ensaiei'],
       ['sem_celular', 'Sem notificação no celular'], ['contato', 'Com contato marcado']] },
     { id: 'onde', tit: 'Onde usa', ops: [['android', 'Android'], ['ios', 'iPhone'], ['site', 'Site']] }];
@@ -587,6 +795,8 @@
       case 'ativa': case 'esfriando': case 'risco': case 'parada': case 'nunca': return saudeDe(p.ultimo_uso) === op;
       case 'pago': return !!p.plano && p.plano !== 'free';
       case 'gratis': return p.plano === 'free';
+      case 's_teste': case 's_acabou': case 's_pagando': case 's_cortesia': case 's_atencao':
+        return (p.bandas || []).some(function (pb) { var b = (C.bandas || []).find(function (x) { return x.id === pb.id; }); return b && !b.interna && situacao(b).k === op.slice(2); });
       case 'sem_banda': return !(p.bandas || []).length;
       case 'nova': return dias(p.criado_em) !== null && dias(p.criado_em) <= 7;
       case 'sem_resposta': return p.sem_resposta > 0;
@@ -627,12 +837,14 @@
     return partes.length ? partes.join(' · ') : 'Todas as pessoas';
   }
   /** Abrir a aba Comunicar já com estas pessoas (ficha, marcadas, listas de Acompanhar). */
+  /** Comunicar com um grupo da saúde (barra da aba Números). */
+  function grupoTemp(k) { C.cm = Object.assign(novoCm(), { titulo: C.cm.titulo, texto: C.cm.texto, link: C.cm.link, rotulo: C.cm.rotulo }); C.cm.f.temp[k] = true; irAba('comunicar'); }
   function irComunicar(lista, canais) {
     var M = C.cm = Object.assign(novoCm(), { titulo: C.cm.titulo, texto: C.cm.texto, link: C.cm.link, rotulo: C.cm.rotulo });
     M.modo = 'pessoas';
     lista.forEach(function (p) { M.escolhidas[p.id] = true; });
     if (canais) M.canais = canais;
-    C.ficha = null; C.aba = 'comunicar'; render(); window.scrollTo(0, 0);
+    irAba('comunicar');
   }
   function comNome(t, nome) {
     var n1 = (nome || '').trim().split(/\s+/)[0] || '';
@@ -688,7 +900,6 @@
     } else {
       var q = M.busca.trim().toLowerCase();
       var achados = q ? (C.pessoas || []).filter(function (p) { return [p.nome, p.email, (p.bandas || []).map(function (b) { return b.nome; }).join(' ')].some(function (x) { return (x || '').toLowerCase().indexOf(q) >= 0; }); }).slice(0, 12) : [];
-      var marcadasPessoas = (C.pessoas || []).filter(function (p) { return C.sel[p.id]; });
       var busca = h('input', { class: 'crm-in', type: 'search', value: M.busca, placeholder: 'Buscar por nome, e-mail ou banda', 'aria-label': 'Buscar pessoas',
         oninput: function (e) { M.busca = e.target.value; var pos = e.target.selectionStart; render(); var i = root.querySelector('.crm-busca-pessoa'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } } });
       busca.classList.add('crm-busca-pessoa');
@@ -700,7 +911,7 @@
               h('span', { class: 'muted small ell', style: { display: 'block' } }, ((p.bandas || []).map(function (b) { return b.nome; }).join(', ') || 'Sem banda') + ' · ' + p.email)),
             saudeChip(p.ultimo_uso));
         })) : q ? h('div', { class: 'muted small' }, 'Ninguém com esse nome.') : null,
-        marcadasPessoas.length ? h('button', { class: 'crm-link', onclick: function () { marcadasPessoas.forEach(function (p) { M.escolhidas[p.id] = true; }); render(); } }, 'Usar as ' + marcadasPessoas.length + ' marcadas na aba Pessoas') : null];
+        null];
     }
     var quem = h('details', { class: 'crm-quem-lista', open: M.modo === 'pessoas' ? true : null },
       h('summary', null, h('b', { class: 'hi' }, lista.length + (lista.length === 1 ? ' pessoa' : ' pessoas')), h('span', { class: 'muted small' }, ' · ' + rotuloAlvo() + (M.modo === 'grupo' ? ' · toque para ver e tirar alguém' : ''))),
