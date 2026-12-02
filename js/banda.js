@@ -5,6 +5,10 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.40.0', [
+      'Eu › Falar com o Louvor Studio: escreva para a equipe aqui mesmo. A resposta chega na mesma conversa.',
+      'Os recados da Equipe Louvor Studio agora têm o botão Responder.'
+    ]],
     ['1.39.0', [
       'Melhorias internas no painel da equipe.'
     ]],

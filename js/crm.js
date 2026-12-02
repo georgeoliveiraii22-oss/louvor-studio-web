@@ -49,6 +49,7 @@
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
     send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
     copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
     refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>'
   };
   function icon(n, s) { return '<svg class="i" width="' + (s || 16) + '" height="' + (s || 16) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[n] + '</svg>'; }
@@ -86,7 +87,7 @@
   // ------------------------------------------------------------------ Carregar
   var deHash = (location.hash || '').replace('#', '');
   // Endereços antigos (#geral, #pessoas, #acompanhar, #popup) caem na aba nova equivalente.
-  C.aba = { hoje: 'hoje', bandas: 'bandas', funil: 'funil', numeros: 'numeros', comunicar: 'comunicar',
+  C.aba = { hoje: 'hoje', mensagens: 'mensagens', bandas: 'bandas', funil: 'funil', numeros: 'numeros', comunicar: 'comunicar',
             geral: 'numeros', popup: 'numeros', pessoas: 'bandas', acompanhar: 'hoje' }[deHash] || 'hoje';
   async function load() {
     var s = await sb.auth.getSession();
@@ -109,6 +110,7 @@
     C.emailsErro = se.error ? (/admin_crm_/.test(se.error.message) ? 'Falta rodar a migração 0052 (e-mails do CRM) no Supabase.' : se.error.message) : null;
     var hl = await sb.rpc('admin_crm_emails_lista');
     C.emails = hl.error ? [] : (hl.data || []);
+    await carregarConversas();
     var av = await sb.rpc('admin_avisos_lista');
     C.avisos = av.error ? [] : (av.data || []);
     var of = await sb.rpc('admin_oferta');
@@ -120,12 +122,12 @@
   // ------------------------------------------------------------------ Tela
   // Cinco abas (02/12/2026, com HubSpot, Pipedrive e Close como referência): Hoje (só o que pede ação), Bandas (a banda
   // é o cliente e as pessoas ficam dentro dela), Funil (quadro pela situação de cada banda), Números e Comunicar.
-  var ABAS = [['hoje', 'Hoje'], ['bandas', 'Bandas'], ['funil', 'Funil'], ['numeros', 'Números'], ['comunicar', 'Comunicar']];
+  var ABAS = [['hoje', 'Hoje'], ['mensagens', 'Mensagens'], ['bandas', 'Bandas'], ['funil', 'Funil'], ['numeros', 'Números'], ['comunicar', 'Comunicar']];
   function render() {
     var urg = C.pessoas && !C.erro ? urgentes() : 0;
     var corpo = C.erro ? h('div', { class: 'crm-vazio' }, h('div', { class: 'semi hi' }, 'Não deu para carregar o CRM'), h('div', { class: 'muted' }, C.erro))
       : !C.pessoas ? h('div', { class: 'crm-esqueleto' }, [1, 2, 3, 4].map(function () { return h('div'); }))
-      : C.aba === 'hoje' ? hojeView() : C.aba === 'bandas' ? bandasView() : C.aba === 'funil' ? funilView() : C.aba === 'numeros' ? numerosView() : comunicarView();
+      : C.aba === 'hoje' ? hojeView() : C.aba === 'mensagens' ? mensagensView() : C.aba === 'bandas' ? bandasView() : C.aba === 'funil' ? funilView() : C.aba === 'numeros' ? numerosView() : comunicarView();
     // replaceChildren escreveria "null" na página: só entra o que existe.
     root.replaceChildren.apply(root, [
       h('header', { class: 'adm-top' }, h('div', { class: 'wrap' },
@@ -135,10 +137,11 @@
         h('a', { class: 'btn2 crm-btn', href: '../' }, 'Administração'))),
       h('nav', { class: 'crm-abas wrap', role: 'tablist' }, ABAS.map(function (a) {
         return h('button', { role: 'tab', 'aria-selected': String(C.aba === a[0]), class: 'crm-aba' + (C.aba === a[0] ? ' on' : ''),
-          onclick: function () { irAba(a[0]); } }, a[1], a[0] === 'hoje' && urg ? h('span', { class: 'crm-badge', title: 'Pedem ação hoje' }, String(urg)) : null);
+          onclick: function () { irAba(a[0]); } }, a[1], a[0] === 'hoje' && urg ? h('span', { class: 'crm-badge', title: 'Pedem ação hoje' }, String(urg)) : null,
+          a[0] === 'mensagens' && naoLidas() ? h('span', { class: 'crm-badge', title: 'Conversas com mensagem nova' }, String(naoLidas())) : null);
       })),
       h('main', { class: 'wrap crm-main' },
-        C.bandas && C.bandas.length && !('interna' in C.bandas[0]) && C.aba !== 'numeros' && C.aba !== 'comunicar'
+        C.bandas && C.bandas.length && !('interna' in C.bandas[0]) && ['hoje', 'bandas', 'funil'].indexOf(C.aba) >= 0
           ? h('div', { class: 'crm-aviso' }, 'Falta rodar a migração 0061 no Supabase (SQL Editor). Sem ela, o CRM não sabe quem está em teste, quem paga e quem é cortesia.') : null,
         corpo),
       C.fichaBanda ? bandaFichaView() : null,
@@ -146,6 +149,7 @@
   }
   function irAba(a) {
     C.aba = a; C.ficha = null; C.fichaBanda = null; render(); window.scrollTo(0, 0);
+    if (a === 'mensagens') carregarConversas().then(render);
     try { history.replaceState(null, '', '#' + a); } catch (e) { /* sem histórico: tudo bem */ }
   }
   // Esc fecha a ficha de cima (a da pessoa fica por cima da ficha da banda).
@@ -542,7 +546,8 @@
           h('button', { class: 'crm-x', 'aria-label': 'Fechar', html: icon('x', 20), onclick: fechar })),
         h('div', { class: 'crm-ficha-corpo' },
           h('div', { class: 'crm-contato' },
-            h('button', { class: 'btn crm-btn', onclick: function () { irComunicar([p], { app: true, push: true, email: false }); } }, ic('send', 15), 'Recado no app'),
+            h('button', { class: 'btn crm-btn', onclick: function () { abrirConversa(p.id); } }, ic('chat', 15), 'Conversa'),
+            h('button', { class: 'btn2 crm-btn', onclick: function () { irComunicar([p], { app: true, push: true, email: false }); } }, ic('send', 15), 'Recado no app'),
             h('button', { class: 'btn2 crm-btn', disabled: !!C.semEmail[p.id], title: C.semEmail[p.id] ? 'Esta pessoa não quer receber e-mails' : null, onclick: function () { irComunicar([p], { app: false, push: false, email: true }); } }, ic('mail', 15), 'E-mail'),
             h('button', { class: 'btn2 crm-btn', title: 'Copiar o e-mail', onclick: function () { copiarEmails([p]); } }, ic('copy', 15), p.email)),
           h('label', { class: 'row small', style: { gap: '8px' } },
@@ -755,6 +760,95 @@
     return [visaoGeral(),
       h('div', { class: 'crm-tit crm-sep' }, h('h2', null, 'Pop-up do plano Banda'), h('span', { class: 'muted small' }, 'líderes que viram o convite para assinar')),
       popupView()];
+  }
+
+  // ------------------------------------------------------------------ Mensagens (0062): conversa de cada pessoa com a equipe
+  // A pessoa escreve em Eu › Falar com o Louvor Studio ou pelo "Responder" do recado. A resposta daqui sai sempre como
+  // "Equipe Louvor Studio" e chega com notificação. Também dá para começar uma conversa pela ficha da pessoa (Conversa).
+  async function carregarConversas() {
+    var r = await sb.rpc('admin_suporte_conversas');
+    C.convErro = r.error ? (/admin_suporte_/.test(r.error.message) ? 'Falta rodar a migração 0062 (Falar com o Louvor Studio) no Supabase, no SQL Editor.' : r.error.message) : null;
+    C.conversas = r.error ? [] : (r.data || []);
+  }
+  function naoLidas() { return (C.conversas || []).filter(function (c) { return c.nao_lidas > 0; }).length; }
+  async function abrirConversa(id) {
+    if (C.convTextoDe !== id) { C.convTexto = ''; C.convTextoDe = id; }
+    C.conv = id; C.convMsgs = null;
+    if (C.aba !== 'mensagens') { C.aba = 'mensagens'; C.ficha = null; C.fichaBanda = null; try { history.replaceState(null, '', '#mensagens'); } catch (e) { /* tudo bem */ } }
+    render();
+    var r = await sb.rpc('admin_suporte_msgs', { _user: id });
+    if (C.conv !== id) return;
+    C.convMsgs = r.error ? { erro: r.error.message } : (r.data || []);
+    (C.conversas || []).forEach(function (c) { if (c.user_id === id) c.nao_lidas = 0; });
+    render();
+    var l = root.querySelector('.crm-conv-msgs'); if (l) l.scrollTop = l.scrollHeight;
+  }
+  function mensagensView() {
+    if (C.convErro) return [h('div', { class: 'crm-aviso' }, C.convErro)];
+    var L2 = (C.conversas || []).slice().sort(function (a, b) { return (b.nao_lidas > 0) - (a.nao_lidas > 0) || ms(b.ultima_em) - ms(a.ultima_em); });
+    var aberta = C.conv ? (L2.find(function (c) { return c.user_id === C.conv; }) || { user_id: C.conv }) : null;
+    var lista = h('section', { class: 'crm-conv-lista' },
+      L2.length ? L2.map(function (c) {
+        var p = C.pessoas.find(function (x) { return x.id === c.user_id; });
+        return h('button', { class: 'crm-conv' + (c.user_id === C.conv ? ' on' : ''), onclick: function () { abrirConversa(c.user_id); } },
+          h('span', { class: 'row', style: { justifyContent: 'space-between', gap: '8px' } },
+            h('span', { class: 'semi hi ell' }, c.nome || c.email),
+            h('span', { class: 'muted tiny', style: { whiteSpace: 'nowrap' } }, haDias(c.ultima_em))),
+          h('span', { class: 'muted small ell' }, p && (p.bandas || []).length ? p.bandas.map(function (b) { return b.nome; }).join(', ') : c.email),
+          h('span', { class: 'row', style: { gap: '8px', alignItems: 'center' } },
+            h('span', { class: 'small ell grow ' + (c.nao_lidas ? 'crm-forte' : 'muted') }, (c.ultimo_autor === 'equipe' ? 'Você: ' : '') + c.ultima),
+            c.nao_lidas ? h('span', { class: 'crm-badge' }, String(c.nao_lidas)) : null));
+      }) : h('div', { class: 'crm-vazio' }, h('div', { class: 'semi hi' }, 'Nenhuma mensagem ainda'),
+        h('div', { class: 'muted small' }, 'Quando alguém escrever em Eu › Falar com o Louvor Studio, ou responder a um recado, a conversa aparece aqui. Você recebe uma notificação no celular e um e-mail em contato@.')));
+    return [h('div', { class: 'crm-conv-grade' + (aberta ? ' tem-aberta' : '') }, lista,
+      aberta ? conversaView(aberta) : h('section', { class: 'crm-conv-fio crm-conv-nada' }, h('div', { class: 'muted' }, L2.length ? 'Escolha uma conversa.' : '')))];
+  }
+  function conversaView(c) {
+    var p = C.pessoas.find(function (x) { return x.id === c.user_id; }) || { id: c.user_id, nome: c.nome || 'Pessoa', email: c.email || '', bandas: [] };
+    var M = C.convMsgs;
+    var btn = h('button', { class: 'btn crm-btn', onclick: function () { enviar(); } }, ic('send', 15), 'Enviar resposta');
+    var ta = h('textarea', { class: 'crm-in', rows: 3, maxlength: 2000, placeholder: 'Escreva a resposta. Sai como "Equipe Louvor Studio".', 'aria-label': 'Resposta',
+      oninput: function (e) { C.convTexto = e.target.value; },
+      onkeydown: function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar(); } } });
+    ta.value = C.convTexto || '';
+    async function enviar() {
+      var t = (C.convTexto || '').trim();
+      if (!t || btn.disabled) { ta.focus(); return; }
+      btn.disabled = true;
+      var r = await sb.rpc('admin_suporte_responder', { _user: p.id, _body: t });
+      btn.disabled = false;
+      if (r.error) { toast(r.error.message); return; }
+      C.convTexto = '';
+      toast('Resposta enviada. A pessoa recebe uma notificação.');
+      await carregarConversas();
+      abrirConversa(p.id);
+    }
+    var bandas = (p.bandas || []).map(function (pb) { return (C.bandas || []).find(function (b) { return b.id === pb.id; }); }).filter(Boolean);
+    return h('section', { class: 'crm-conv-fio' },
+      h('div', { class: 'crm-conv-top' },
+        h('button', { class: 'crm-x crm-conv-voltar', 'aria-label': 'Voltar às conversas', onclick: function () { C.conv = null; render(); },
+          html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>' }),
+        h('div', { class: 'grow', style: { minWidth: 0 } },
+          h('div', { class: 'semi hi ell' }, p.nome),
+          h('div', { class: 'muted small ell' }, p.email + (bandas.length ? ' · ' + bandas.map(function (b) { return b.nome; }).join(', ') : ''))),
+        bandas.length ? sitChip(bandas[0]) : null,
+        C.pessoas.some(function (x) { return x.id === p.id; }) ? h('button', { class: 'btn2 crm-btn', onclick: function () { abrirFicha(p.id); } }, 'Ficha') : null),
+      h('div', { class: 'crm-conv-msgs' },
+        M === null || M === undefined ? h('div', { class: 'muted small' }, 'Carregando…')
+          : M.erro ? h('div', { class: 'small', style: { color: 'var(--bad)' } }, M.erro)
+          : !M.length ? h('div', { class: 'muted small', style: { margin: 'auto', textAlign: 'center', maxWidth: '320px' } }, 'Ainda não há mensagens. O que você escrever aqui aparece no app da pessoa, em Eu › Falar com o Louvor Studio, com notificação.')
+          : M.map(function (m) {
+            var eq = m.autor === 'equipe';
+            return h('div', { class: 'crm-msg' + (eq ? ' eq' : '') },
+              m.aviso_titulo ? h('div', { class: 'crm-msg-ref' }, 'Resposta ao recado “' + m.aviso_titulo + '”') : null,
+              h('div', { class: 'crm-msg-txt' }, m.body),
+              h('div', { class: 'crm-msg-pe' }, (eq ? 'Equipe Louvor Studio · ' : '') + dataHora(m.created_at)
+                + (!eq && m.plataforma ? ' · ' + ({ site: 'site', android: 'Android', ios: 'iPhone' }[m.plataforma] || m.plataforma) + (m.versao ? ' ' + m.versao : '') : '')
+                + (eq ? (m.lida_em ? ' · lida' : ' · ainda não lida') : '')));
+          })),
+      h('div', { class: 'crm-conv-resp' }, ta,
+        h('div', { class: 'row', style: { justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+          h('span', { class: 'muted tiny' }, 'A pessoa recebe notificação no celular. Ctrl + Enter envia.'), btn)));
   }
 
   // ------------------------------------------------------------------ Comunicar: recado no app, notificação e e-mail

@@ -420,6 +420,11 @@ svg.i { display: block; flex: none; stroke-width: 2; }
 .bubrow.mine .bubble .msg-link { color: inherit; }
 .bubble .tm { align-self: flex-end; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .bubrow.mine .bubble .tm { color: rgba(var(--ink), 0.75); }
+.sup-vazio { margin: auto; max-width: 360px; padding: 32px 16px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; line-height: 1.5; }
+.sup-vazio .logo { width: 48px; height: 48px; border-radius: 14px; }
+.sup-logo { width: 30px; height: 30px; border-radius: 9px; }
+.sup-ref { display: flex; align-items: center; gap: 5px; margin: 2px 0 4px; font-size: 12px; color: var(--muted); }
+.bubrow.mine .sup-ref { color: rgba(var(--ink), 0.75); }
 .notice { background: var(--panel); border-radius: var(--r-group); padding: 14px; display: flex; flex-direction: column; gap: 6px; }
 .notice.pinned { box-shadow: inset 0 0 0 1px rgba(8, 169, 245, 0.45); }
 
@@ -1876,12 +1881,37 @@ button.crm-kpi:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .crm-teste { padding: 12px 14px; border-radius: 12px; background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
 .crm-teste .crm-prazo { max-width: none; height: 6px; }
 @media (prefers-reduced-motion: reduce) { .crm-card, button.crm-kpi { transition: none; } }
+/* CRM › Mensagens (0062): lista à esquerda e a conversa à direita; no celular, uma de cada vez */
+.crm-conv-grade { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 900px) { .crm-conv-grade { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); } }
+@media (max-width: 899px) { .crm-conv-grade.tem-aberta .crm-conv-lista, .crm-conv-grade:not(.tem-aberta) .crm-conv-fio { display: none; } }
+@media (min-width: 900px) { .crm-conv-voltar { display: none !important; } }
+.crm-conv-lista { display: flex; flex-direction: column; border-radius: var(--r-group); background: var(--panel); overflow: hidden; }
+.crm-conv-lista > .crm-vazio { background: none; }
+.crm-conv { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 12px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  box-shadow: inset 0 -1px 0 var(--line); transition: background-color 160ms ease; }
+.crm-conv:last-child { box-shadow: none; }
+.crm-conv:hover { background: var(--sel); }
+.crm-conv.on { background: var(--accent-soft); }
+.crm-conv:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.crm-conv-fio { display: flex; flex-direction: column; min-width: 0; border-radius: var(--r-group); background: var(--panel); overflow: hidden; height: calc(100dvh - 190px); min-height: 420px; }
+.crm-conv-nada { align-items: center; justify-content: center; }
+.crm-conv-top { display: flex; align-items: center; gap: 10px; padding: 12px 14px; box-shadow: inset 0 -1px 0 var(--line); }
+.crm-conv-msgs { flex: 1; overflow-y: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
+.crm-msg { max-width: min(560px, 85%); align-self: flex-start; padding: 10px 13px; border-radius: 16px 16px 16px 6px; background: var(--panel); display: flex; flex-direction: column; gap: 4px; }
+.crm-msg.eq { align-self: flex-end; background: var(--mine); border-radius: 16px 16px 6px 16px; }
+.crm-msg-ref { font-size: 12px; color: var(--muted); }
+.crm-msg-txt { color: var(--hi); font-size: 14.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.crm-msg-pe { align-self: flex-end; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.crm-msg.eq .crm-msg-pe, .crm-msg.eq .crm-msg-ref { color: rgba(var(--ink), 0.75); }
+.crm-conv-resp { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; box-shadow: inset 0 1px 0 var(--line); }
 
 /* Aviso "Já disponível para iPhone" (js/aviso-app.js): cartão discreto no canto, uma vez por aparelho. */
 .appaviso { position: fixed; z-index: 90; left: 12px; right: 12px; bottom: calc(var(--safe-b) + 12px); max-width: 400px; margin: 0 auto;
   background: var(--menu, var(--panel)); color: var(--text); border: 1px solid var(--line); border-radius: 20px; padding: 18px 18px 10px;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.38); font-family: var(--sans); animation: aa-in 320ms var(--ease-out) both; }
 body:has(.view.with-nav) .appaviso { bottom: calc(var(--nav-h) + var(--safe-b) + 12px); }
+body:has(.scrim) .appaviso, body:has(.sheetwrap) .appaviso { display: none; }   /* espera a janela aberta fechar (não cobre os botões dela) */
 @media (min-width: 1024px) { .appaviso, body:has(.view.with-nav) .appaviso { left: auto; right: 24px; bottom: 24px; width: 380px; } }
 .appaviso.saindo { animation: aa-out 200ms ease-in both; }
 @keyframes aa-in { from { opacity: 0; transform: translateY(16px) scale(0.98); } }

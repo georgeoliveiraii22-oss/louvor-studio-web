@@ -16,7 +16,10 @@
       U.menuRow('CalendarX', 'Dias que não posso', 'Marque para quem monta a escala já saber', function () { L.go({ name: 'availability' }); })));
 
     root.appendChild(U.panel('Ajuda', 'CircleHelp',
-      U.menuRow('GraduationCap', 'Tutorial', 'Como usar cada parte do site, com as telas de verdade', function () { L.go({ name: 'tutorial' }); })));
+      U.menuRow('GraduationCap', 'Tutorial', 'Como usar cada parte do site, com as telas de verdade', function () { L.go({ name: 'tutorial' }); }),
+      U.menuRow('MessageCircle', 'Falar com o Louvor Studio', S.suporteNaoLidas
+        ? (S.suporteNaoLidas === 1 ? '1 resposta nova da equipe' : S.suporteNaoLidas + ' respostas novas da equipe')
+        : 'Dúvida, ideia ou problema: escreva para a equipe', function () { L.go({ name: 'suporte' }); }, !!S.suporteNaoLidas)));
 
     root.appendChild(planPanel());
     if (S.isAdmin) root.appendChild(U.panel('Administração', 'ShieldCheck',
