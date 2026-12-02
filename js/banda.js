@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.38.2', [
+      'LS Live 1.3.0 (REAPER): teclas 1 a 0 vão para as músicas, o Espaço volta ao começo da parte, a próxima música começa sozinha, faders de volume do VS e do Click/Guia em cada música (também pelo controlador) e o botão para igualar os volumes.'
+    ]],
     ['1.38.1', [
       'Pequenos ajustes nos avisos do site.'
     ]],
