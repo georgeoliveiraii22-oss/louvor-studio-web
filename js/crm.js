@@ -13,7 +13,7 @@
   var root = document.getElementById('crm');
   var DIA = 86400000, GB = 1073741824;
   var C = { me: null, aba: 'hoje', resumo: null, pessoas: null, bandas: null, erro: null,
-            q: '', sit: 'todas', ordemB: 'prazo', ficha: null, fichaBanda: null,
+            q: '', sit: 'todas', plat: 'todas', ordemB: 'prazo', ficha: null, fichaBanda: null,
             semEmail: {}, emails: null, avisos: null };
   var FN_EMAILS = 'quick-function';   // função `emails` (mesmo endereço do e-mail de opinião)
 
@@ -358,17 +358,25 @@
   }
 
   // ------------------------------------------------------------------ Bandas (o cliente; as pessoas ficam dentro)
+  // Onde a pessoa usa: 'site' (web), 'android' ou 'ios' (pelas aberturas do app e pelo celular registrado).
+  function usaEm(p, plat) { return (p.plataformas || []).indexOf(plat) >= 0 || (plat !== 'site' && (p.celulares || []).indexOf(plat) >= 0); }
   function bandasView() {
-    var q = C.q.trim().toLowerCase(), filtro = C.sit || 'todas', todas = bandasReais();
+    var q = C.q.trim().toLowerCase(), filtro = C.sit || 'todas', plat = C.plat || 'todas', todas = bandasReais();
+    var naPlat = plat === 'todas' ? null : {};
+    if (naPlat) C.pessoas.forEach(function (p) { if (usaEm(p, plat)) (p.bandas || []).forEach(function (b) { naPlat[b.id] = true; }); });
+    var contPlat = { todas: C.pessoas.length };
+    DISP.forEach(function (d) { contPlat[d[0]] = C.pessoas.filter(function (p) { return usaEm(p, d[0]); }).length; });
+    var pessoasPlat = naPlat ? C.pessoas.filter(function (p) { return usaEm(p, plat) && (!q || achaTexto(q, [p.nome, p.email])); }) : [];
     var cont = { todas: todas.length, sembanda: semBanda().length };
     SIT.forEach(function (s) { cont[s[0]] = todas.filter(function (b) { return situacao(b).k === s[0]; }).length; });
     var textoMembros = {};
     if (q) C.pessoas.forEach(function (p) { (p.bandas || []).forEach(function (b) { textoMembros[b.id] = (textoMembros[b.id] || '') + ' ' + p.nome + ' ' + p.email; }); });
     var B = todas.filter(function (b) {
       if (filtro !== 'todas' && situacao(b).k !== filtro) return false;
+      if (naPlat && !naPlat[b.id]) return false;
       return !q || achaTexto(q, [b.nome, b.lider_nome, b.lider_email, textoMembros[b.id]]);
     }).sort(ordemBandas(C.ordemB || 'prazo'));
-    var soltas = semBanda().filter(function (p) { return !q || achaTexto(q, [p.nome, p.email]); });
+    var soltas = semBanda().filter(function (p) { return (!q || achaTexto(q, [p.nome, p.email])) && (!naPlat || usaEm(p, plat)); });
     var achadas = q && filtro !== 'sembanda' ? C.pessoas.filter(function (p) { return achaTexto(q, [p.nome, p.email]); }) : [];
     var busca = h('input', { type: 'search', value: C.q, placeholder: 'Buscar banda, pessoa ou e-mail', 'aria-label': 'Buscar bandas e pessoas',
       oninput: function (e) { C.q = e.target.value; var pos = e.target.selectionStart; render(); var i = root.querySelector('.crm-busca input'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } } });
@@ -380,7 +388,14 @@
         h('div', { class: 'crm-chips', role: 'group', 'aria-label': 'Situação' }, chips.map(function (c) {
           return h('button', { class: 'chiptog' + (filtro === c[0] ? ' on' : ''), 'aria-pressed': String(filtro === c[0]), onclick: function () { C.sit = c[0]; render(); } },
             c[1] + ' (' + num(cont[c[0]]) + ')');
-        }))),
+        })),
+        h('div', { class: 'crm-chips', role: 'group', 'aria-label': 'Onde usa' },
+          h('span', { class: 'muted small crm-chips-rot' }, 'Onde usa'),
+          [['todas', 'Todas', null]].concat(DISP).map(function (d) {
+            return h('button', { class: 'chiptog' + (plat === d[0] ? ' on' : ''), 'aria-pressed': String(plat === d[0]), title: d[0] === 'todas' ? 'Todas as pessoas' : 'Pessoas que usam no ' + d[1],
+              onclick: function () { C.plat = d[0]; render(); } },
+              d[2] ? ic(d[2], 13) : null, d[1] + ' (' + num(contPlat[d[0]]) + ')');
+          }))),
       h('div', { class: 'crm-acoes' },
         h('span', { class: 'muted small' }, filtro === 'sembanda' ? n + (n === 1 ? ' conta sem banda' : ' contas sem banda') : n + (n === 1 ? ' banda' : ' bandas')),
         h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
@@ -396,7 +411,13 @@
             B.slice(0, 300).map(linhaBanda))
           : h('div', { class: 'crm-vazio' }, h('div', { class: 'semi hi' }, 'Nenhuma banda com esses filtros'),
               h('button', { class: 'btn2', onclick: function () { C.q = ''; C.sit = 'todas'; render(); } }, 'Limpar os filtros')),
-      achadas.length ? h('section', { class: 'crm-painel' },
+      naPlat && filtro !== 'sembanda' ? h('section', { class: 'crm-painel' },
+        h('div', { class: 'crm-tit' }, h('h2', null, 'Pessoas que usam no ' + (DISP.find(function (d) { return d[0] === plat; }) || [0, plat])[1],
+          h('span', { class: 'crm-cont' }, String(pessoasPlat.length))),
+          h('button', { class: 'btn2 crm-btn', onclick: function () { exportar(pessoasPlat); } }, ic('download', 15), 'Planilha')),
+        pessoasPlat.length ? listaPessoas(pessoasPlat.slice(0, 200)) : h('div', { class: 'muted small' }, 'Ninguém com esses filtros.'),
+        pessoasPlat.length > 200 ? h('div', { class: 'muted small' }, 'Mostrando 200 de ' + pessoasPlat.length + '. A planilha tem todas.') : null) : null,
+      achadas.length && !naPlat ? h('section', { class: 'crm-painel' },
         h('div', { class: 'crm-tit' }, h('h2', null, 'Pessoas encontradas', h('span', { class: 'crm-cont' }, String(achadas.length)))),
         listaPessoas(achadas.slice(0, 40))) : null];
   }

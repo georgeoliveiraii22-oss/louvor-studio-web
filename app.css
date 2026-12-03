@@ -1841,6 +1841,7 @@ textarea.crm-in { resize: vertical; line-height: 1.45; }
 .crm-prazo { display: block; width: 100%; max-width: 200px; height: 5px; border-radius: 3px; background: var(--control); overflow: hidden; }
 .crm-prazo i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
 .crm-prazo.curto i { background: var(--warn); }
+.crm-chips-rot { align-self: center; margin-right: 2px; }
 .crm-esp { display: block; width: 100%; max-width: 200px; height: 6px; border-radius: 3px; background: var(--control); overflow: hidden; }
 .crm-esp i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
 .crm-esp.quase i { background: var(--warn); }
