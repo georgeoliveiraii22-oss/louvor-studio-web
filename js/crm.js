@@ -313,7 +313,7 @@
       if (b.cortesia) return { k: 'cortesia', det: 'Plano ' + pl + ' liberado sem cobrança' + extra, ate: ls && ls.ate };
       if (b.situacao_pagamento === 'atrasado') return { k: 'atencao', rot: 'Pagamento atrasado', det: pl + ate + extra };
       if (b.situacao_pagamento === 'cancelado' || b.situacao_pagamento === 'vencido') return { k: 'atencao', rot: 'Cancelou', det: pl + ate + extra };
-      return { k: 'pagando', det: pl + (b.pago_por === 'apple' ? ' pela Apple' : b.pago_por === 'asaas' ? ' pelo site' : '') + (b.pago_ate ? ' · renova ' + dataDia(b.pago_ate) : '') + extra, ate: ls && ls.ate };
+      return { k: 'pagando', det: pl + (b.pago_por === 'apple' ? ' pela Apple' : b.pago_por === 'google' ? ' pela Google Play' : b.pago_por === 'asaas' ? ' pelo site' : '') + (b.pago_ate ? ' · renova ' + dataDia(b.pago_ate) : '') + extra, ate: ls && ls.ate };
     }
     if (at.length) return { k: 'teste', det: at.map(function (x) { return x.nome + ': ' + prazo(x.ate); }).join(' · '), ate: at[0].ate };
     var fim = t.slice().sort(function (x, y) { return ms(y.ate) - ms(x.ate); })[0];
@@ -452,7 +452,7 @@
     var linhas = l.map(function (b) {
       var s = situacao(b);
       return [b.nome, b.lider_nome, b.lider_email, s.rot || sitNome(s.k), s.det, planoNome(b.plano),
-        b.cortesia ? 'Cortesia' : b.pago_por === 'apple' ? 'Apple' : b.pago_por === 'asaas' ? 'Site (Asaas)' : '', b.pago_ate ? dataDia(b.pago_ate) : '',
+        b.cortesia ? 'Cortesia' : b.pago_por === 'apple' ? 'Apple' : b.pago_por === 'google' ? 'Google Play' : b.pago_por === 'asaas' ? 'Site (Asaas)' : '', b.pago_ate ? dataDia(b.pago_ate) : '',
         b.biblioteca_teste_ate ? dataHora(b.biblioteca_teste_ate) : '', b.ls_live_teste_ate ? dataHora(b.ls_live_teste_ate) : '',
         b.pessoas, b.ativos_7, b.ultimo_uso ? new Date(b.ultimo_uso).toLocaleString('pt-BR') : '', b.musicas, b.da_biblioteca,
         Math.round(Number(b.espaco_usado || 0) / 1048576), Math.round(Number(b.espaco_limite || 0) / 1048576), Math.round(espacoPct(b)), data(b.criada_em)];
@@ -496,7 +496,7 @@
             ls ? h('div', { class: 'small', style: { marginTop: '10px' } }, h('span', { class: 'semi hi' }, 'LS Live: '), ls) : null),
           h('dl', { class: 'crm-dados' },
             dado('Plano', planoNome(b.plano)),
-            dado('Pagamento', b.cortesia ? 'Cortesia (liberado no painel, sem cobrança)' : b.pago_por === 'apple' ? 'Assinatura pela Apple (iPhone)'
+            dado('Pagamento', b.cortesia ? 'Cortesia (liberado no painel, sem cobrança)' : b.pago_por === 'apple' ? 'Assinatura pela Apple (iPhone)' : b.pago_por === 'google' ? 'Assinatura pela Google Play (Android)'
               : b.pago_por === 'asaas' ? 'Assinatura pelo site' : 'Nenhum'),
             pago(b) && !b.cortesia ? dado('Situação', PAGTO[b.situacao_pagamento] || b.situacao_pagamento || '—') : null,
             b.pago_ate ? dado('Vale até', dataDia(b.pago_ate)) : null,

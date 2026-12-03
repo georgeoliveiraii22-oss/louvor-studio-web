@@ -118,9 +118,39 @@
         pesquisaBox(),
         opiniaoBox(),
         bibliotecaBox(),
+        playBox(),
         h('div', { class: 'adm-filters' }, search, chips),
         listBox));
     renderList();
+  }
+
+  // ------------------------------------------------------------------ Google Play: criar os planos (função google, 0063)
+  // Uma vez só, depois que a conta de serviço (segredo GOOGLE_PLAY_SA) estiver na função `google`: cria as assinaturas
+  // banda, ministerio e igreja (mensal e anual, preço em reais, Brasil) e ativa. Pode tocar de novo: o que existe fica.
+  var GP = { busy: false, out: null };
+  function playBox() {
+    if (GP.box) return GP.box;
+    var box = GP.box = h('section', { class: 'adm-legacy' });
+    function paint() {
+      box.replaceChildren(
+        h('div', { class: 'semi hi' }, 'Assinaturas pela Google Play'),
+        h('div', { class: 'muted small' }, 'Cria na Play os 6 planos (Banda, Ministério e Igreja, mensal e anual), com os preços do site, à venda no Brasil. Só funciona depois que a chave da conta de serviço estiver na função google do Supabase.'),
+        GP.out ? h('pre', { class: 'small', style: { whiteSpace: 'pre-wrap', margin: '6px 0' } }, GP.out) : null,
+        h('button', { class: 'btn2', disabled: GP.busy, onclick: async function () {
+          GP.busy = true; GP.out = 'Criando…'; paint();
+          try {
+            var r = await sb.functions.invoke('google-payment', { body: { action: 'criar_planos' } });
+            var d = r.data || {};
+            if (r.error && !d.passos) {
+              var t = ''; try { t = (await r.error.context.json()).error; } catch (x) { t = r.error.message; }
+              GP.out = 'Não deu: ' + t;
+            } else GP.out = (d.passos || []).join(String.fromCharCode(10)) || JSON.stringify(d);
+          } catch (e) { GP.out = 'Não deu: ' + (e.message || e); }
+          GP.busy = false; paint();
+        } }, GP.busy ? 'Criando…' : 'Criar os planos na Google Play'));
+    }
+    paint();
+    return box;
   }
 
   // ------------------------------------------------------------------ Áudios antigos → R2 (migração 0039)

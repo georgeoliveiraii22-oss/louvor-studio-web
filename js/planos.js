@@ -325,17 +325,24 @@
       tela('Só o líder assina', ['Quem assina o plano é o líder da banda. Peça para ele entrar aqui e escolher o plano.']);
       return;
     }
-    // Bandas assinadas pelo iPhone (Apple, migração 0042) mudam e cancelam lá: aqui não entram, para não cobrar duas vezes.
-    var pelaApple = {};
+    // Bandas assinadas pelo iPhone (Apple, 0042) ou pela Google Play (0063) mudam e cancelam lá: aqui não entram,
+    // para não cobrar duas vezes.
+    var pelaApple = {}, pelaGoogle = {};
     await Promise.all(bandas.map(async function (b) {
       try {
         var a = await sb.rpc('apple_assinatura', { _org: b.id });
         if (Array.isArray(a.data) && a.data.some(function (x) { return x && x.status === 'ativo'; })) pelaApple[b.id] = true;
       } catch (e) { /* sem a migração */ }
+      try {
+        var g = await sb.rpc('google_assinatura', { _org: b.id });
+        if (Array.isArray(g.data) && g.data.some(function (x) { return x && (x.status === 'ativo' || x.status === 'cancelado'); })) pelaGoogle[b.id] = true;
+      } catch (e) { /* sem a migração */ }
     }));
-    bandas = bandas.filter(function (b) { return !pelaApple[b.id]; });
-    if (!bandas.length) {
-      tela('Assinado pelo iPhone', ['O plano da sua banda foi assinado pelo iPhone, com a conta da Apple. Para trocar de plano ou cancelar: no iPhone, Ajustes › seu nome › Assinaturas.']);
+    var tinha = bandas.length, soGoogle = bandas.every(function (b) { return pelaGoogle[b.id]; });
+    bandas = bandas.filter(function (b) { return !pelaApple[b.id] && !pelaGoogle[b.id]; });
+    if (!bandas.length && tinha) {
+      if (soGoogle) tela('Assinado pela Google Play', ['O plano da sua banda foi assinado no Android, pela Google Play. Para trocar de plano ou cancelar: na Play Store › Pagamentos e assinaturas › Assinaturas.']);
+      else tela('Assinado pelo iPhone', ['O plano da sua banda foi assinado pelo iPhone, com a conta da Apple. Para trocar de plano ou cancelar: no iPhone, Ajustes › seu nome › Assinaturas.']);
       return;
     }
 

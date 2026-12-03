@@ -99,6 +99,10 @@
         var a = (Array.isArray(r.data) ? r.data : []).filter(function (x) { return x && x.status === 'ativo'; })[0];
         if (a) acoes.replaceChildren(U.body('Assinado pelo iPhone, com a conta da Apple de quem assinou. Para trocar de plano ou cancelar: no iPhone, Ajustes › seu nome › Assinaturas.', 'var(--muted)', 12));
       }, function () { /* sem a migração 0042 */ });
+      sb.rpc('google_assinatura', { _org: org.id }).then(function (r) {
+        var g = (Array.isArray(r.data) ? r.data : []).filter(function (x) { return x && (x.status === 'ativo' || x.status === 'cancelado'); })[0];
+        if (g) acoes.replaceChildren(U.body('Assinado no Android, pela Google Play, com a conta Google de quem assinou. Para trocar de plano ou cancelar: na Play Store › Pagamentos e assinaturas › Assinaturas.', 'var(--muted)', 12));
+      }, function () { /* sem a migração 0063 */ });
     }
     return U.panel('Plano da banda', 'BadgeCheck',
       U.keyValue('Plano', p.nome),
