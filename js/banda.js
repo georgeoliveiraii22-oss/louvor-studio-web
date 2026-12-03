@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.41.0', [
+      'O app do Louvor Studio chegou à Google Play: agora tem app para Android e para iPhone.'
+    ]],
     ['1.40.0', [
       'Eu › Falar com o Louvor Studio: escreva para a equipe aqui mesmo. A resposta chega na mesma conversa.',
       'Os recados da Equipe Louvor Studio agora têm o botão Responder.'
