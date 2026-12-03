@@ -135,7 +135,7 @@
       box.replaceChildren(
         h('div', { class: 'semi hi' }, 'Assinaturas pela Google Play'),
         h('div', { class: 'muted small' }, 'Cria na Play os 6 planos (Banda, Ministério e Igreja, mensal e anual), com os preços do site, à venda no Brasil. Só funciona depois que a chave da conta de serviço estiver na função google do Supabase.'),
-        GP.out ? h('pre', { class: 'small', style: { whiteSpace: 'pre-wrap', margin: '6px 0' } }, GP.out) : null,
+        h('pre', { class: 'small', style: { whiteSpace: 'pre-wrap', margin: '6px 0', display: GP.out ? '' : 'none' } }, GP.out || ''),
         h('button', { class: 'btn2', disabled: GP.busy, onclick: async function () {
           GP.busy = true; GP.out = 'Criando…'; paint();
           try {
