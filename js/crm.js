@@ -326,13 +326,20 @@
     var r = ms(ate) - Date.now(), p = Math.max(0, Math.min(100, 100 * r / (7 * DIA)));
     return h('span', { class: 'crm-prazo' + (r < 2 * DIA ? ' curto' : ''), role: 'img', 'aria-label': prazo(ate) }, h('i', { style: { width: Math.max(r > 0 ? 3 : 0, p) + '%' } }));
   }
+  // Espaço usado da banda: "1,2 GB de 20 GB" e uma barra (amarela acima de 75%, vermelha acima de 90%).
+  function espacoPct(b) { var lim = Number(b.espaco_limite || 0); return lim ? Math.min(100, 100 * Number(b.espaco_usado || 0) / lim) : 0; }
+  function barraEspaco(b) {
+    var p = espacoPct(b);
+    return h('span', { class: 'crm-esp' + (p >= 90 ? ' cheio' : p >= 75 ? ' quase' : ''), role: 'img', 'aria-label': Math.round(p) + '% do espaço usado' },
+      h('i', { style: { width: Math.max(Number(b.espaco_usado || 0) > 0 ? 2 : 0, p) + '%' } }));
+  }
   function bandasReais() { return (C.bandas || []).filter(function (b) { return !b.interna; }); }
   function semBanda() { return C.pessoas.filter(function (p) { return !(p.bandas || []).length; }); }
   function membrosDe(id) { return C.pessoas.filter(function (p) { return (p.bandas || []).some(function (b) { return b.id === id; }); }); }
   function liderDe(b) { return C.pessoas.find(function (p) { return p.id === b.lider_id; }); }
   function achaTexto(q, l) { return l.some(function (x) { return (x || '').toLowerCase().indexOf(q) >= 0; }); }
   var RANK = { atencao: 0, teste: 1, acabou: 2, cortesia: 3, pagando: 4, gratis: 5 };
-  var ORDENS = [['prazo', 'O que pede atenção primeiro'], ['uso', 'Usou mais recente'], ['pessoas', 'Mais pessoas'], ['novas', 'Mais novas'], ['nome', 'Nome']];
+  var ORDENS = [['prazo', 'O que pede atenção primeiro'], ['uso', 'Usou mais recente'], ['pessoas', 'Mais pessoas'], ['espaco', 'Mais espaço usado'], ['novas', 'Mais novas'], ['nome', 'Nome']];
   function ordemBandas(o) {
     return {
       prazo: function (a, b) {
@@ -344,6 +351,7 @@
       },
       uso: function (a, b) { return ms(b.ultimo_uso) - ms(a.ultimo_uso); },
       pessoas: function (a, b) { return (b.pessoas || 0) - (a.pessoas || 0); },
+      espaco: function (a, b) { return Number(b.espaco_usado || 0) - Number(a.espaco_usado || 0); },
       novas: function (a, b) { return ms(b.criada_em) - ms(a.criada_em); },
       nome: function (a, b) { return (a.nome || '').localeCompare(b.nome || ''); }
     }[o] || function () { return 0; };
@@ -384,7 +392,7 @@
         ? (soltas.length ? h('div', { class: 'crm-painel' }, h('div', { class: 'muted small' }, 'Criaram a conta e ainda não entraram nem criaram uma banda.'), listaPessoas(soltas))
           : h('div', { class: 'crm-vazio' }, h('div', { class: 'muted' }, 'Todo mundo já está numa banda.')))
         : B.length ? h('div', { class: 'crm-tabela crm-bandas2' },
-            h('div', { class: 'crm-th' }, h('span', null, 'Banda'), h('span', null, 'Situação'), h('span', null, 'Uso'), h('span', null, 'Pessoas'), h('span', null, 'Repertório')),
+            h('div', { class: 'crm-th' }, h('span', null, 'Banda'), h('span', null, 'Situação'), h('span', null, 'Uso'), h('span', null, 'Pessoas'), h('span', null, 'Repertório'), h('span', null, 'Espaço')),
             B.slice(0, 300).map(linhaBanda))
           : h('div', { class: 'crm-vazio' }, h('div', { class: 'semi hi' }, 'Nenhuma banda com esses filtros'),
               h('button', { class: 'btn2', onclick: function () { C.q = ''; C.sit = 'todas'; render(); } }, 'Limpar os filtros')),
@@ -404,7 +412,9 @@
       h('span', { class: 'crm-col2 tab' }, h('span', null, h('b', { class: 'hi' }, num(b.pessoas)), b.pessoas === 1 ? ' pessoa' : ' pessoas'),
         h('span', { class: 'muted small' }, num(b.ativos_7) + ' na semana')),
       h('span', { class: 'crm-col2 tab' }, h('span', null, num(b.musicas) + (b.musicas === 1 ? ' música' : ' músicas')),
-        h('span', { class: 'muted small' }, b.da_biblioteca ? num(b.da_biblioteca) + ' da Biblioteca' : 'nenhuma da Biblioteca')));
+        h('span', { class: 'muted small' }, b.da_biblioteca ? num(b.da_biblioteca) + ' da Biblioteca' : 'nenhuma da Biblioteca')),
+      h('span', { class: 'crm-col2 tab' }, h('span', null, h('b', { class: 'hi' }, bytes(b.espaco_usado)), h('span', { class: 'muted' }, ' de ' + bytes(b.espaco_limite))),
+        barraEspaco(b), h('span', { class: 'muted small' }, Math.round(espacoPct(b)) + '% usado')));
   }
   function listaPessoas(l) {
     return h('div', { class: 'crm-lista' }, l.map(function (p) {
@@ -417,13 +427,14 @@
   }
   function exportarBandas(l) {
     var cab = ['Banda', 'Líder', 'E-mail do líder', 'Situação', 'Detalhe', 'Plano', 'Pagamento', 'Vale até', 'Teste da Biblioteca até', 'Teste do LS Live até',
-      'Pessoas', 'Usaram na semana', 'Último uso', 'Músicas', 'Da Biblioteca', 'Criada'];
+      'Pessoas', 'Usaram na semana', 'Último uso', 'Músicas', 'Da Biblioteca', 'Espaço usado (MB)', 'Limite (MB)', '% usado', 'Criada'];
     var linhas = l.map(function (b) {
       var s = situacao(b);
       return [b.nome, b.lider_nome, b.lider_email, s.rot || sitNome(s.k), s.det, planoNome(b.plano),
         b.cortesia ? 'Cortesia' : b.pago_por === 'apple' ? 'Apple' : b.pago_por === 'asaas' ? 'Site (Asaas)' : '', b.pago_ate ? dataDia(b.pago_ate) : '',
         b.biblioteca_teste_ate ? dataHora(b.biblioteca_teste_ate) : '', b.ls_live_teste_ate ? dataHora(b.ls_live_teste_ate) : '',
-        b.pessoas, b.ativos_7, b.ultimo_uso ? new Date(b.ultimo_uso).toLocaleString('pt-BR') : '', b.musicas, b.da_biblioteca, data(b.criada_em)];
+        b.pessoas, b.ativos_7, b.ultimo_uso ? new Date(b.ultimo_uso).toLocaleString('pt-BR') : '', b.musicas, b.da_biblioteca,
+        Math.round(Number(b.espaco_usado || 0) / 1048576), Math.round(Number(b.espaco_limite || 0) / 1048576), Math.round(espacoPct(b)), data(b.criada_em)];
     });
     baixarCsv('crm-bandas', cab, linhas);
   }
@@ -756,8 +767,35 @@
   }
 
   // ------------------------------------------------------------------ Números: visão geral + pop-up do plano Banda
+  // Espaço por banda: o total e o ranking de quem mais usa (toque abre a banda).
+  function espacoView() {
+    var B = bandasReais().slice().sort(ordemBandas('espaco'));
+    var total = B.reduce(function (a, b) { return a + Number(b.espaco_usado || 0); }, 0);
+    var cheias = B.filter(function (b) { return espacoPct(b) >= 90; }).length, quase = B.filter(function (b) { var p = espacoPct(b); return p >= 75 && p < 90; }).length;
+    var lista = C.espacoTodas ? B : B.slice(0, 15);
+    function kpi(k, v, sub) { return h('div', { class: 'crm-kpi' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v), h('div', { class: 'muted small' }, sub)); }
+    return [
+      h('div', { class: 'crm-tit crm-sep' }, h('h2', null, 'Espaço por banda'), h('span', { class: 'muted small' }, 'multitracks e gravações de cada banda, de quem mais usa para quem menos usa')),
+      h('section', { class: 'crm-kpis' },
+        kpi('Espaço usado no total', bytes(total), num(B.length) + ' bandas'),
+        kpi('Quase cheias', num(quase), 'entre 75% e 90% do limite'),
+        kpi('Cheias', num(cheias), '90% do limite ou mais')),
+      h('div', { class: 'crm-tabela crm-espaco' },
+        h('div', { class: 'crm-th' }, h('span', null, 'Banda'), h('span', null, 'Plano'), h('span', null, 'Usado'), h('span', null, 'do limite')),
+        lista.map(function (b) {
+          function abrir() { abrirBanda(b.id); }
+          return h('div', { class: 'crm-tr crm-click', tabindex: '0', role: 'button', onclick: abrir, onkeydown: function (e) { if (e.key === 'Enter') abrir(); } },
+            h('span', { class: 'crm-quem' }, h('span', { class: 'semi hi ell' }, b.nome), h('span', { class: 'muted small ell' }, b.lider_nome || 'Sem líder')),
+            h('span', { class: 'muted' }, planoNome(b.plano)),
+            h('span', { class: 'tab' }, h('b', { class: 'hi' }, bytes(b.espaco_usado)), h('span', { class: 'muted' }, ' de ' + bytes(b.espaco_limite))),
+            h('span', { class: 'crm-col2' }, barraEspaco(b), h('span', { class: 'muted small' }, Math.round(espacoPct(b)) + '%')));
+        })),
+      B.length > 15 ? h('button', { class: 'crm-link', onclick: function () { C.espacoTodas = !C.espacoTodas; render(); } },
+        C.espacoTodas ? 'Mostrar só as 15 que mais usam' : 'Ver todas as ' + B.length + ' bandas') : null];
+  }
+
   function numerosView() {
-    return [visaoGeral(),
+    return [visaoGeral(), espacoView(),
       h('div', { class: 'crm-tit crm-sep' }, h('h2', null, 'Pop-up do plano Banda'), h('span', { class: 'muted small' }, 'líderes que viram o convite para assinar')),
       popupView()];
   }
