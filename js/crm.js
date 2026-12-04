@@ -955,7 +955,10 @@
     { id: 'sitb', tit: 'Situação da banda', ops: [['s_teste', 'Em teste'], ['s_acabou', 'Teste acabou'], ['s_pagando', 'Pagando'], ['s_cortesia', 'Cortesia'], ['s_atencao', 'Atenção']] },
     { id: 'situacao', tit: 'Situação', ops: [['nova', 'Conta nova (até 7 dias)'], ['sem_resposta', 'Escala sem resposta'], ['nao_ensaiou', 'Escalados que não marcaram Ensaiei'],
       ['sem_celular', 'Sem notificação no celular'], ['contato', 'Com contato marcado']] },
-    { id: 'onde', tit: 'Onde usa', ops: [['android', 'Android'], ['ios', 'iPhone'], ['site', 'Site']] }];
+    { id: 'onde', tit: 'Onde usa', ops: [['android', 'Android'], ['ios', 'iPhone'], ['site', 'Site']] },
+    // Os mesmos de CRM › Bandas (04/12/2026), aqui por pessoa.
+    { id: 'uso', tit: 'Uso', ops: [['sem_entrar2', 'Sem entrar há 2 dias ou mais']] },
+    { id: 'espaco', tit: 'Espaço da banda', ops: [['esp_usou', 'Usou espaço'], ['esp_nao', 'Não usou espaço']] }];
   var FUNCOES = [['ministro', 'Ministro(a)'], ['vocal', 'Vocal'], ['backing_vocal', 'Backing vocal'], ['violao', 'Violão'], ['guitarra', 'Guitarra'], ['baixo', 'Baixo'],
     ['bateria', 'Bateria'], ['teclado', 'Teclado'], ['percussao', 'Percussão'], ['sopro', 'Sopro'], ['cordas', 'Cordas'], ['tecnico_som', 'Técnico(a) de som'], ['projecao', 'Projeção/mídia']];
   // Textos prontos do Comunicar (aprovados em 01/12/2026). Preenchem os campos; ainda dá para editar antes de enviar.
@@ -1022,6 +1025,12 @@
       case 'contato': return !!p.proximo_contato;
       case 'android': case 'ios': return (p.plataformas || []).indexOf(op) >= 0 || (p.celulares || []).indexOf(op) >= 0;
       case 'site': return (p.plataformas || []).indexOf('site') >= 0;
+      case 'sem_entrar2': return semEntrar(p);
+      case 'esp_usou': case 'esp_nao':
+        return (p.bandas || []).some(function (pb) {
+          var b = (C.bandas || []).find(function (x) { return x.id === pb.id; });
+          return b && !b.interna && usouEspaco(b) === (op === 'esp_usou');
+        });
     }
     return false;
   }
@@ -1233,7 +1242,8 @@
       C.emailsErro && M.canais.email ? h('div', { class: 'crm-aviso' }, C.emailsErro) : null,
       h('div', { class: 'crm-com' },
         h('section', { class: 'crm-painel' },
-          h('div', { class: 'crm-tit' }, h('h2', null, '1. Para quem')),
+          h('div', { class: 'crm-tit' }, h('h2', null, '1. Para quem'),
+            h('span', { class: 'muted small' }, 'os números de cada opção são de pessoas, não de bandas')),
           h('div', { class: 'crm-seg2s', role: 'group' }, modoBtn('grupo', 'Um grupo'), modoBtn('pessoas', 'Escolher pessoas')),
           paraQuem, quem),
         h('section', { class: 'crm-painel' },
