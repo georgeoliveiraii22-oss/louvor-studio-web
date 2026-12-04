@@ -1,6 +1,6 @@
 # Louvor Studio
 
-> Louvor Studio é um aplicativo (Android) e site (celular e computador) em português para bandas e ministérios de louvor de igreja. Reúne escala com confirmação de presença, repertório com tom, letra e cifra, ensaio com multitrack, gravação da própria voz e conversa da banda. Tem plano grátis (até 8 pessoas e 1 GB, com todos os recursos). O Louvor Studio não vende multitracks: a banda sobe as que já tem.
+> Louvor Studio é um aplicativo para Android e iPhone e um site (celular e computador) em português para bandas e ministérios de louvor de igreja. Reúne escala com confirmação de presença, repertório com tom, letra e cifra, ensaio com multitrack, gravação da própria voz e conversa da banda. Nos planos pagos, a Biblioteca do Louvor Studio traz multitracks prontas. Para tocar ao vivo no culto, o LS Live leva as escalas para o REAPER. Tem plano grátis (até 8 pessoas e 1 GB).
 
 ## Para quem é
 Líderes de louvor, ministros, vocalistas, músicos e equipes de técnica de igrejas brasileiras que querem organizar escalas e ensaiar melhor.
@@ -9,17 +9,24 @@ Líderes de louvor, ministros, vocalistas, músicos e equipes de técnica de igr
 - Escala de louvor: assistente passo a passo, funções por pessoa, agenda fixa, equipes, aviso de quem não pode no dia, confirmar, não posso e pedir troca.
 - Repertório: tom, andamento, compasso, letra, cifra, link da versão e multitrack, com busca e filtros.
 - Ensaio: estúdio com uma linha por instrumento (volume, mudo, solo), partes da música (intro, verso, refrão), repetição de trechos, click com grade, funciona sem internet depois de baixar.
-- Vozes: gravar a própria voz por cima da multitrack com o atraso do fone compensado (app Android) e estudar a sua voz por naipe ouvindo quem já gravou.
-- Tom e andamento para ensaiar (app Android).
+- Multitracks: a banda sobe as que já tem (o site e os apps convertem WAV, M4A e FLAC para MP3 e aceitam pasta, .zip ou .rar com várias músicas) e, nos planos pagos, usa as da Biblioteca do Louvor Studio: mais de 100 multitracks prontas, cedidas por autores e produtores, para ensaiar sem subir nenhum arquivo. O Louvor Studio não vende multitracks avulsas. Bandas novas ganham 7 dias grátis da Biblioteca.
+- Vozes: gravar a própria voz por cima da multitrack com o atraso do fone compensado (apps para Android e iPhone) e estudar a sua voz por naipe ouvindo quem já gravou.
+- Tom e andamento para ensaiar (apps para Android e iPhone).
 - Conversa da banda, conversa por escala e mural de avisos.
+- Ao vivo no culto (LS Live): extensão do Louvor Studio para o REAPER (Windows, REAPER 7 ou mais novo). Escolhe a escala, baixa as multitracks e monta o projeto sozinho, na ordem do culto, com as partes da música marcadas. Ao vivo, cada parte vira um botão (teclado, mouse ou controlador MIDI) e a próxima só começa quando a atual termina. Click e guia vão só para o fone da banda e o VS para a mesa, nas saídas configuradas uma vez. Tem tom e andamento na hora, ordem das partes definida pelo líder, Final, Parar suave, pad entre as músicas e controle pelo celular no Wi-Fi. Depois de montada, a escala toca sem internet.
 
 ## Planos
-- Grátis: até 8 pessoas e 1 GB, todos os recursos, sem cartão.
-- Banda R$ 29,90/mês, Ministério R$ 49,90/mês, Igreja R$ 89,90/mês; espaço extra de 50 GB por R$ 14,90. No plano anual, paga-se 10 meses e usa-se 12.
+- Grátis: até 8 pessoas e 1 GB, sem cartão e sem prazo: escala, repertório, ensaio com multitrack, gravação da voz e conversa.
+- Banda (até 20 pessoas, 20 GB) R$ 29,90/mês, Ministério (até 40 pessoas, 60 GB) R$ 49,90/mês, Igreja (sem limite de pessoas, 150 GB) R$ 89,90/mês; espaço extra de 50 GB por R$ 14,90. No plano anual, paga-se 10 meses e usa-se 12.
+- A Biblioteca vem em todos os planos pagos. O LS Live custa R$ 19,90/mês (R$ 199/ano) em qualquer plano pago e já vem incluso no Igreja; dá para experimentar 7 dias grátis, uma vez por banda.
+- Assinatura pelo site (Pix, boleto ou cartão), pelo app do iPhone (Apple) ou pelo app de Android (Google Play).
 
 ## Páginas principais
 - [Início](https://louvorstudio.app.br/)
 - [Planos](https://louvorstudio.app.br/planos/)
+- [LS Live: tocar ao vivo no REAPER](https://louvorstudio.app.br/ls-live/)
+- [App para Android](https://play.google.com/store/apps/details?id=br.louvorstudio.app)
+- [App para iPhone](https://apps.apple.com/br/app/louvor-studio/id6826623809)
 - [Blog](https://louvorstudio.app.br/blog/)
 - [Privacidade](https://louvorstudio.app.br/privacidade/)
 - [Termos de Uso](https://louvorstudio.app.br/termos/)
@@ -42,6 +49,7 @@ Líderes de louvor, ministros, vocalistas, músicos e equipes de técnica de igr
 - [Modelo de escala de louvor: planilha pronta para copiar](https://louvorstudio.app.br/blog/modelo-de-escala-de-louvor/): Modelo de escala de louvor com as colunas certas e um exemplo preenchido para copiar no Google Planilhas ou no Excel, e quando vale migrar para um aplicativo.
 - [Ensaiar sem internet: baixe a música e estude em qualquer lugar](https://louvorstudio.app.br/blog/ensaio-sem-internet/): Como ensaiar com a multitrack sem depender de internet: baixe as músicas da escala no celular e estude no ônibus, em casa ou na igreja.
 - [Plano grátis do Louvor Studio: o que está incluído e quando vale assinar](https://louvorstudio.app.br/blog/plano-gratis-do-louvor-studio/): O que tem no plano grátis do Louvor Studio (até 8 pessoas e 1 GB), o que fica nos planos pagos (como a Biblioteca), os preços e o que acontece se o pagamento atrasar.
+- [Multitrack ao vivo no REAPER: como tocar a escala no culto com o LS Live](https://louvorstudio.app.br/blog/multitrack-ao-vivo-no-reaper/): Como tocar a multitrack ao vivo no culto pelo REAPER com o LS Live: a escala monta sozinha, cada parte vira um botão e o click e o VS vão para as saídas certas da mesa.
 
 ## Contato
 contato@louvorstudio.app.br

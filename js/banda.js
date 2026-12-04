@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.41.9', [
+      'Página de entrada: perguntas sobre a Biblioteca de multitracks e sobre tocar ao vivo com o LS Live.'
+    ]],
     ['1.41.8', [
       'Melhorias internas no painel da equipe.'
     ]],

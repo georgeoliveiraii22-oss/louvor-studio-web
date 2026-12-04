@@ -44,6 +44,8 @@ img { display: block; max-width: 100%; height: auto; }
 .bl-data { font-size: 13px; color: var(--cinza); margin: 2px 0 22px; }
 .bl-foto { margin: 8px 0 30px; }
 .bl-foto img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 16px; background: var(--azul-claro); }
+/* Tela real (ex.: o REAPER inteiro): mostra a imagem toda, sem cortar as laterais. */
+.bl-foto-tela img { aspect-ratio: auto; height: auto; object-fit: contain; background: #1e1e1e; }
 .bl-foto figcaption { font-size: 12.5px; line-height: 1.4; color: var(--cinza); margin-top: 8px; }
 .bl-foto-meio { margin: 34px 0; }
 .bl-foto-meio { margin-left: -20px; margin-right: -20px; }

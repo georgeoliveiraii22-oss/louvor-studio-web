@@ -40,7 +40,7 @@
     return { valor: reais(p.mensal), nota: 'Cobrado todo mês.' };
   }
   function pessoas(p) { return p.pessoas ? 'Até ' + p.pessoas + ' pessoas' : 'Pessoas sem limite'; }
-  // O Louvor Studio não vende multitrack: o espaço é para a banda subir as que já tem.
+  // O Louvor Studio não vende multitrack avulsa: o espaço guarda as da banda e as da Biblioteca que ela adicionar (contam no espaço).
   function musicas(p) {
     return 'Cabem cerca de ' + (p.gb * MUSICAS_POR_GB).toLocaleString('pt-BR') + ' músicas';
   }
@@ -234,7 +234,7 @@
 
     var fino = el('div', 'pfino');
     fino.appendChild(el('p', null, 'Se um pagamento atrasar, a banda continua usando por mais 7 dias. Depois disso, fica só para ouvir e consultar até acertar. Nada é apagado.'));
-    fino.appendChild(el('p', null, 'O Louvor Studio não vende multitracks: o espaço é para a banda subir as que já tem. A quantidade de músicas é uma estimativa, porque uma multitrack completa ocupa, em média, uns 100 MB.'));
+    fino.appendChild(el('p', null, 'O Louvor Studio não vende multitracks avulsas: o espaço guarda as multitracks da banda e as da Biblioteca que vocês adicionarem. A quantidade de músicas é uma estimativa, porque uma multitrack completa ocupa, em média, uns 100 MB.'));
     fino.appendChild(el('p', null, 'Dúvidas sobre os planos: <a href="mailto:' + CONTATO + '">' + CONTATO + '</a>'));
     wrap.appendChild(fino);
 

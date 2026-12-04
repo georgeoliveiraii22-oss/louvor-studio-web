@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<!-- Gerado por tools/blog.py: edite lá, não aqui. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B63E5">
+<meta name="description" content="Como tocar a multitrack ao vivo no culto pelo REAPER com o LS Live: a escala monta sozinha, cada parte vira um botão e o click e o VS vão para as saídas certas da mesa.">
+<title>Multitrack ao vivo no REAPER: tocar a escala no culto · Louvor Studio</title>
+<link rel="canonical" href="https://louvorstudio.app.br/blog/multitrack-ao-vivo-no-reaper/">
+<meta property="og:site_name" content="Louvor Studio">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:url" content="https://louvorstudio.app.br/blog/multitrack-ao-vivo-no-reaper/">
+<meta property="og:title" content="Multitrack ao vivo no REAPER: tocar a escala no culto · Louvor Studio">
+<meta property="og:description" content="Como tocar a multitrack ao vivo no culto pelo REAPER com o LS Live: a escala monta sozinha, cada parte vira um botão e o click e o VS vão para as saídas certas da mesa.">
+<meta property="og:image" content="https://louvorstudio.app.br/blog/img/reaper-ls-live.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="../../icon-96.png" sizes="96x96" type="image/png">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../../blog/blog.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BlogPosting", "headline": "Multitrack ao vivo no REAPER: como tocar a escala no culto com o LS Live", "description": "Como tocar a multitrack ao vivo no culto pelo REAPER com o LS Live: a escala monta sozinha, cada parte vira um botão e o click e o VS vão para as saídas certas da mesa.", "inLanguage": "pt-BR", "datePublished": "2026-12-04", "dateModified": "2026-12-04", "mainEntityOfPage": "https://louvorstudio.app.br/blog/multitrack-ao-vivo-no-reaper/", "url": "https://louvorstudio.app.br/blog/multitrack-ao-vivo-no-reaper/", "image": "https://louvorstudio.app.br/blog/img/reaper-ls-live.jpg", "author": {"@type": "Organization", "name": "Louvor Studio", "url": "https://louvorstudio.app.br"}, "publisher": {"@type": "Organization", "name": "Louvor Studio", "url": "https://louvorstudio.app.br", "logo": {"@type": "ImageObject", "url": "https://louvorstudio.app.br/icon-180.png"}}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Precisa de internet no culto?", "acceptedAnswer": {"@type": "Answer", "text": "Só para montar a escala, quando as músicas são baixadas. Depois de montada, toca tudo do computador. Se a internet cair no dia, o LS Live continua abrindo por até 7 dias desde a última vez que conferiu o plano."}}, {"@type": "Question", "name": "Preciso de uma placa de som com várias saídas?", "acceptedAnswer": {"@type": "Answer", "text": "Só se quiser separar o click e a guia do VS. Com uma placa de duas saídas, tudo sai junto pelo master."}}, {"@type": "Question", "name": "O REAPER é pago?", "acceptedAnswer": {"@type": "Answer", "text": "O REAPER é da Cockos e é vendido à parte. Dá para testar de graça, e a licença tem preço reduzido para uso pessoal e pequenas organizações. Veja em reaper.fm."}}, {"@type": "Question", "name": "Funciona no Mac?", "acceptedAnswer": {"@type": "Answer", "text": "Por enquanto, o LS Live é testado no Windows."}}, {"@type": "Question", "name": "Quem da banda pode usar?", "acceptedAnswer": {"@type": "Answer", "text": "Qualquer pessoa da banda, com a própria conta do Louvor Studio, em qualquer computador. Corrigir as partes no app continua sendo do líder."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Louvor Studio", "item": "https://louvorstudio.app.br/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://louvorstudio.app.br/blog/"}, {"@type": "ListItem", "position": 3, "name": "Multitrack ao vivo no REAPER: como tocar a escala no culto com o LS Live", "item": "https://louvorstudio.app.br/blog/multitrack-ao-vivo-no-reaper/"}]}]}</script>
+<script defer src="../../config.js"></script>
+</head>
+<body>
+<header class="bl-top"><div class="in">
+  <a class="bl-brand" href="../../"><span class="bl-logo"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg></span><span>Louvor Studio</span></a>
+  <span class="sp"></span>
+  <nav aria-label="Principal"><a href="../../blog/">Blog</a><a href="../../planos/">Planos</a><a class="bl-cta" href="../../">Acesse agora grátis</a></nav>
+</div></header>
+<div class="bl-faixa"><a href="../../blog/"><b>Blog</b> do Louvor Studio</a></div>
+
+<main class="bl-art"><div class="bl-col">
+  <nav class="bl-crumbs" aria-label="Você está em"><a href="../../">Início</a> › <a href="../">Blog</a> › <span>Ao vivo</span></nav>
+  <h1>Multitrack ao vivo no REAPER: como tocar a escala no culto com o LS Live</h1>
+  <p class="bl-lead">No ensaio, cada um estuda a multitrack no celular. No culto, alguém precisa disparar as faixas no tempo certo, mandar o click só para o fone da banda e acompanhar o ministro quando ele repete o refrão. É isso que o LS Live faz dentro do REAPER.</p>
+  <p class="bl-by">Por <a href="../../">Louvor Studio</a></p>
+  <p class="bl-data">4 de dezembro de 2026 · Ao vivo · 6 min de leitura</p>
+  <figure class="bl-foto bl-foto-tela"><img src="../img/reaper-ls-live.jpg" alt="O REAPER com a escala montada pelo LS Live: uma pasta por música, as faixas no mixer e as partes à direita" width="1400" height="933" fetchpriority="high">
+    <figcaption>O REAPER com a escala montada pelo LS Live: uma pasta por música, as faixas no mixer e as partes à direita.</figcaption></figure>
+  <div class="bl-resumo" role="note" aria-label="Resumo">
+    <h2>Em poucas palavras</h2>
+    <ul>
+        <li>O LS Live é a extensão do Louvor Studio para o REAPER, no Windows (REAPER 7 ou mais novo).</li>
+        <li>Escolha a escala: as multitracks baixam e o projeto é montado sozinho, na ordem do culto, com as partes marcadas.</li>
+        <li>Ao vivo, cada parte vira um botão. A próxima só começa quando a atual termina, então a música nunca é cortada no meio.</li>
+        <li>Click e guia vão só para o fone da banda e o VS para a mesa, nas saídas que você configura uma vez.</li>
+        <li>Dá para experimentar 7 dias grátis. Depois, R$ 19,90 por mês em qualquer plano pago, ou já incluso no Igreja.</li>
+    </ul>
+  </div>
+  <article class="bl-body">
+      <section id="o-que-e">
+        <h2>O que é o LS Live</h2>
+<p>O LS Live (Louvor Studio Live) leva o repertório e as escalas do Louvor Studio para o <strong>REAPER</strong>, o programa de áudio que muitas igrejas já usam para rodar o playback (VS) no culto. Você entra com a mesma conta do app, escolhe a escala e ele faz o resto.</p>
+<p>A ideia é simples: <strong>o mesmo repertório serve para o ensaio e para o culto</strong>. As partes que o líder marcou no app (Intro, Verso, Refrão…) são as mesmas que aparecem no REAPER.</p>
+      </section>
+      <section id="montar">
+        <h2>A escala montada sozinha</h2>
+<ul>
+<li><strong>Baixa e monta.</strong> O LS Live baixa as multitracks da nuvem da banda e monta tudo no REAPER, na ordem da escala.</li>
+<li><strong>Uma pasta por música</strong>, com as faixas da multitrack dentro.</li>
+<li><strong>As partes viram regiões coloridas</strong>, as mesmas do app, e a régua segue as batidas do click.</li>
+<li><strong>Espaço entre as músicas</strong> de 10 a 15 segundos, para o ministro respirar.</li>
+<li><strong>Junte escalas:</strong> com um projeto aberto, as músicas entram no fim dele, e dá para juntar duas ou três escalas no mesmo projeto.</li>
+</ul>
+<figure class="bl-foto bl-foto-meio"><img src="../../ls-live/img/preparar.webp" alt="A escala montada no LS Live, pronta para abrir o modo ao vivo" width="1280" height="800" loading="lazy"><figcaption>A escala montada no LS Live, pronta para abrir o modo ao vivo.</figcaption></figure>
+      </section>
+      <section id="ao-vivo">
+        <h2>Tocando ao vivo, parte por parte</h2>
+<p>No modo ao vivo, cada parte da música vira um quadradinho. Clique ou aperte a tecla: a parte entra na fila e <strong>só começa quando a parte atual termina</strong>. Assim, se o ministro quiser repetir o refrão, a banda acompanha sem cortar a música no meio.</p>
+<ul>
+<li><strong>Teclado, mouse ou controlador MIDI:</strong> com o botão direito, escolha a tecla ou o pad de cada parte. Uma tecla pode valer pelo nome, como F para o Refrão em todas as músicas.</li>
+<li><strong>A ordem das partes que o líder definir:</strong> o LS Live segue sozinho.</li>
+<li><strong>Final e Parar suave:</strong> ir para o fim da música no fim da parte, ou baixar o volume aos poucos.</li>
+<li><strong>Pad entre as músicas</strong>, no tom da próxima.</li>
+<li><strong>Tom e andamento na hora</strong>, música por música, sem mexer no arquivo original.</li>
+<li><strong>Controle pelo celular</strong>, no Wi-Fi da igreja, sem instalar nada no celular.</li>
+</ul>
+<figure class="bl-foto bl-foto-meio"><img src="../../ls-live/img/aovivo.webp" alt="O modo ao vivo do LS Live: cada parte da música vira um botão" width="1280" height="800" loading="lazy"><figcaption>O modo ao vivo do LS Live: cada parte da música vira um botão.</figcaption></figure>
+      </section>
+      <section id="saidas">
+        <h2>Cada faixa na saída certa da mesa</h2>
+<p>Diga uma vez o que é cada saída da sua placa de som, e o LS Live manda cada faixa para o lugar certo em todas as escalas: <strong>click e guia só no fone da banda</strong>, o VS para a mesa, o teclado em estéreo, como a sua igreja usar.</p>
+<figure class="bl-foto bl-foto-meio"><img src="../../ls-live/img/saidas.webp" alt="As saídas de áudio do LS Live, configuradas uma vez" width="1280" height="800" loading="lazy"><figcaption>As saídas de áudio do LS Live, configuradas uma vez.</figcaption></figure>
+<p>Não tem placa com várias saídas? Tudo bem: com uma placa de duas saídas, tudo sai junto pelo master, como em qualquer projeto do REAPER.</p>
+      </section>
+      <section id="preco">
+        <h2>Quanto custa e como experimentar</h2>
+<p>Instale, entre com a sua conta e aperte <strong>Começar os 7 dias grátis</strong>. O teste vale para a banda toda, uma vez por banda, sem cartão. Depois, o LS Live custa <strong>R$ 19,90 por mês</strong> (ou R$ 199 por ano) em qualquer plano pago do Louvor Studio, e já vem <strong>incluso no plano Igreja</strong>. Vale para a banda toda, em qualquer computador.</p>
+<p>O passo a passo para instalar e a lista de teclas estão na <a href="../../ls-live/">página do LS Live</a>. Para preparar as faixas, veja <a href="../multitrack-da-banda/">como subir a multitrack da banda</a> e <a href="../partes-da-musica-e-repeticao/">como marcar as partes da música</a>.</p>
+      </section>
+      <section id="perguntas">
+        <h2>Perguntas frequentes</h2>
+        <h3>Precisa de internet no culto?</h3>
+        <p>Só para montar a escala, quando as músicas são baixadas. Depois de montada, toca tudo do computador. Se a internet cair no dia, o LS Live continua abrindo por até 7 dias desde a última vez que conferiu o plano.</p>
+        <h3>Preciso de uma placa de som com várias saídas?</h3>
+        <p>Só se quiser separar o click e a guia do VS. Com uma placa de duas saídas, tudo sai junto pelo master.</p>
+        <h3>O REAPER é pago?</h3>
+        <p>O REAPER é da Cockos e é vendido à parte. Dá para testar de graça, e a licença tem preço reduzido para uso pessoal e pequenas organizações. Veja em reaper.fm.</p>
+        <h3>Funciona no Mac?</h3>
+        <p>Por enquanto, o LS Live é testado no Windows.</p>
+        <h3>Quem da banda pode usar?</h3>
+        <p>Qualquer pessoa da banda, com a própria conta do Louvor Studio, em qualquer computador. Corrigir as partes no app continua sendo do líder.</p>
+      </section>
+      <aside class="bl-cta-box">
+        <strong>Organize a sua banda no Louvor Studio</strong>
+        <p>Escala com confirmação, repertório, ensaio com multitrack e conversa da banda. Tem plano grátis.</p>
+        <a href="../../">Acesse agora grátis</a>
+      </aside>
+      <section class="bl-mais">
+        <h2>Leia mais:</h2>
+        <ul>
+        <li><a href="../multitrack-da-banda/">Multitrack para igreja: como preparar e subir as faixas</a><small>Ensaio</small></li>
+        <li><a href="../partes-da-musica-e-repeticao/">Partes de uma música: intro, verso, refrão e ponte (e como repetir o trecho)</a><small>Ensaio</small></li>
+        <li><a href="../click-e-grade/">Click na banda de louvor: o que é e como tocar com ele</a><small>Ensaio</small></li>
+        </ul>
+      </section>
+  </article>
+</div></main>
+
+<footer class="bl-foot"><div class="in">
+  <strong>Louvor Studio</strong>
+  <span>O ensaio da sua banda, em qualquer lugar.</span>
+  <span class="sp"></span>
+  <a href="../../blog/">Blog</a> <a href="../../planos/">Planos</a> <a href="../../privacidade/">Privacidade</a> <a href="../../termos/">Termos</a>
+  <a href="mailto:contato@louvorstudio.app.br">contato@louvorstudio.app.br</a>
+</div></footer>
+</body>
+</html>
