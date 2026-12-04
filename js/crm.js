@@ -949,8 +949,15 @@
   // e-mail = função `emails` (0052). {nome} vira o primeiro nome em todos.
   var FILTROS = [
     { id: 'papel', tit: 'Papel', ops: [['lider', 'Líderes'], ['liderado', 'Liderados (integrantes)']] },
-    { id: 'temp', tit: 'Temperatura', ops: [['ativa', 'Quentes · usaram em 7 dias'], ['esfriando', 'Mornos · 8 a 21 dias'], ['risco', 'Frios · 22 a 45 dias'],
-      ['parada', 'Gelados · mais de 45 dias'], ['nunca', 'Nunca usaram']] },
+    // Temperatura pela chance de assinar (04/12/2026): o teste grátis tem 7 dias, e quem passa dele sem assinar
+    // dificilmente assina depois. Regras em temperatura(p), logo abaixo.
+    { id: 'temp', tit: 'Temperatura · chance de assinar', ops: [
+      ['t_quente', 'Quentes · em teste e usando', 'A banda está nos 7 dias grátis e a pessoa usou nos últimos 2 dias'],
+      ['t_morno', 'Mornos · em teste, parados', 'A banda está nos 7 dias grátis, mas a pessoa não usa há 3 dias ou mais (ou usa sem nunca ter testado)'],
+      ['t_frio', 'Frios · teste acabou há até 7 dias', 'O teste acabou há pouco e a banda não assinou: é a última chance'],
+      ['t_gelado', 'Gelados · teste acabou há mais tempo', 'O teste acabou há mais de 7 dias, ou nunca testou e está parado'],
+      ['t_cliente', 'Clientes · pagando ou cortesia', 'Banda com plano pago (inclui cortesia e pagamento com problema)'],
+      ['nunca', 'Nunca usaram', 'Criaram a conta e nunca usaram o app']] },
     { id: 'plano', tit: 'Plano', ops: [['pago', 'Banda paga'], ['gratis', 'Só no Grátis'], ['sem_banda', 'Sem banda']] },
     { id: 'sitb', tit: 'Situação da banda', ops: [['s_teste', 'Em teste'], ['s_acabou', 'Teste acabou'], ['s_pagando', 'Pagando'], ['s_cortesia', 'Cortesia'], ['s_atencao', 'Atenção']] },
     { id: 'situacao', tit: 'Situação', ops: [['nova', 'Conta nova (até 7 dias)'], ['sem_resposta', 'Escala sem resposta'], ['nao_ensaiou', 'Escalados que não marcaram Ensaiei'],
@@ -971,12 +978,12 @@
       link: 'https://louvorstudio.app.br/pesquisa/', rotulo: 'Responder' },
     // Volta de quem parou de usar (aprovados em 04/12/2026). `grupo` marca o público em "Um grupo" (dá para mudar).
     { nome: 'Volta, líderes: recado + notificação', canais: { app: true, push: true, email: false },
-      grupo: { papel: ['lider'], temp: ['esfriando', 'risco', 'parada'] },
+      grupo: { papel: ['lider'], temp: ['t_morno', 't_frio', 't_gelado'] },
       titulo: '{nome}, o Louvor Studio está de cara nova',
       texto: 'Agora tem app para Android e iPhone, a escala do mês pode ser montada sozinha e a banda recebe os avisos na hora. Que tal montar a próxima escala por aqui?',
       link: 'https://louvorstudio.app.br', rotulo: 'Abrir o Louvor Studio' },
     { nome: 'Volta, líderes: e-mail', canais: { app: false, push: false, email: true },
-      grupo: { papel: ['lider'], temp: ['esfriando', 'risco', 'parada'] },
+      grupo: { papel: ['lider'], temp: ['t_morno', 't_frio', 't_gelado'] },
       titulo: '{nome}, a escala da sua banda ficou mais fácil',
       texto: 'Oi, {nome}!\n\nFaz um tempo que você não passa pelo Louvor Studio, e muita coisa mudou desde então:\n\n' +
         '• App para Android e iPhone: a banda inteira no celular, com aviso na hora quando alguém é escalado.\n' +
@@ -986,12 +993,12 @@
         'O plano grátis continua valendo para a sua banda. Que tal montar a próxima escala por lá?',
       link: 'https://louvorstudio.app.br', rotulo: 'Montar a próxima escala' },
     { nome: 'Volta, integrantes: recado + notificação', canais: { app: true, push: true, email: false },
-      grupo: { papel: ['liderado'], temp: ['esfriando', 'risco', 'parada'] },
+      grupo: { papel: ['liderado'], temp: ['t_morno', 't_frio', 't_gelado'] },
       titulo: '{nome}, sua banda está te esperando',
       texto: 'Agora o Louvor Studio tem app para Android e iPhone. Confirme as suas escalas num toque e ensaie as músicas do próximo culto com a multitrack.',
       link: 'https://louvorstudio.app.br', rotulo: 'Ver as minhas escalas' },
     { nome: 'Volta, integrantes: e-mail', canais: { app: false, push: false, email: true },
-      grupo: { papel: ['liderado'], temp: ['esfriando', 'risco', 'parada'] },
+      grupo: { papel: ['liderado'], temp: ['t_morno', 't_frio', 't_gelado'] },
       titulo: '{nome}, ensaie as músicas do próximo culto no celular',
       texto: 'Oi, {nome}!\n\nSentimos sua falta no Louvor Studio. Agora ficou ainda mais simples acompanhar a sua banda:\n\n' +
         '• App para Android e iPhone, com aviso na hora quando você for escalado.\n' +
@@ -1008,11 +1015,35 @@
   }
   C.cm = novoCm();
 
+  /**
+   * Temperatura de uma pessoa pela chance de assinar. Para cada banda dela (com o uso da própria pessoa):
+   * cliente = banda paga, cortesia ou com pagamento com problema; em teste = quente (usou em até 2 dias) ou morno;
+   * teste acabou = frio (acabou há até 7 dias) ou gelado; nunca testou = morno se usou em até 2 dias, senão gelado.
+   * Vale a melhor das bandas (cliente > quente > morno > frio > gelado). Quem nunca usou fica em "nunca".
+   */
+  var T_ORDEM = ['cliente', 'quente', 'morno', 'frio', 'gelado'];
+  function temperatura(p) {
+    if (!p.ultimo_uso) return 'nunca';
+    var d = dias(p.ultimo_uso), usando = d !== null && d <= 1, melhor = 'gelado';
+    (p.bandas || []).forEach(function (pb) {
+      var b = (C.bandas || []).find(function (x) { return x.id === pb.id; });
+      if (!b || b.interna) return;
+      var st = situacao(b), t;
+      if (st.k === 'pagando' || st.k === 'cortesia' || st.k === 'atencao') t = 'cliente';
+      else if (st.k === 'teste') t = usando ? 'quente' : 'morno';
+      else if (st.k === 'acabou') t = Date.now() - ms(st.fim) <= 7 * DIA ? 'frio' : 'gelado';
+      else t = usando ? 'morno' : 'gelado';
+      if (T_ORDEM.indexOf(t) < T_ORDEM.indexOf(melhor)) melhor = t;
+    });
+    if (!(p.bandas || []).length && usando) melhor = 'morno';
+    return melhor;
+  }
   function casa(p, op) {
     switch (op) {
+      case 't_quente': case 't_morno': case 't_frio': case 't_gelado': case 't_cliente': return temperatura(p) === op.slice(2);
       case 'lider': return !!p.lider;
       case 'liderado': return (p.bandas || []).length > 0 && !p.lider;
-      case 'ativa': case 'esfriando': case 'risco': case 'parada': case 'nunca': return saudeDe(p.ultimo_uso) === op;
+      case 'nunca': return !p.ultimo_uso;
       case 'pago': return !!p.plano && p.plano !== 'free';
       case 'gratis': return p.plano === 'free';
       case 's_teste': case 's_acabou': case 's_pagando': case 's_cortesia': case 's_atencao':
@@ -1064,7 +1095,7 @@
   }
   /** Abrir a aba Comunicar já com estas pessoas (ficha, marcadas, listas de Acompanhar). */
   /** Comunicar com um grupo da saúde (barra da aba Números). */
-  function grupoTemp(k) { C.cm = Object.assign(novoCm(), { titulo: C.cm.titulo, texto: C.cm.texto, link: C.cm.link, rotulo: C.cm.rotulo }); C.cm.f.temp[k] = true; irAba('comunicar'); }
+  function grupoTemp(k) { irComunicar((C.pessoas || []).filter(function (p) { return saudeDe(p.ultimo_uso) === k; })); }
   function irComunicar(lista, canais) {
     var M = C.cm = Object.assign(novoCm(), { titulo: C.cm.titulo, texto: C.cm.texto, link: C.cm.link, rotulo: C.cm.rotulo });
     M.modo = 'pessoas';
@@ -1112,7 +1143,7 @@
             h('div', { class: 'crm-chips' }, s.ops.map(function (o) {
               var on = !!M.f[s.id][o[0]];
               var n = (C.pessoas || []).filter(function (p) { return casa(p, o[0]); }).length;
-              return h('button', { class: 'chiptog' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: function () { M.f[s.id][o[0]] = !on; M.fora = {}; render(); } },
+              return h('button', { class: 'chiptog' + (on ? ' on' : ''), 'aria-pressed': String(on), title: o[2] || null, onclick: function () { M.f[s.id][o[0]] = !on; M.fora = {}; render(); } },
                 o[1], h('span', { class: 'crm-chip-n' }, String(n)));
             })));
         }),
