@@ -1100,7 +1100,27 @@
         '• A sua banda já usa o Louvor Studio? Peça o código de convite ao líder e toque em Entrar com código.\n\n' +
         'Dá para usar no navegador do celular e do computador, ou baixar o app:\nAndroid: https://play.google.com/store/apps/details?id=br.louvorstudio.app\niPhone: https://apps.apple.com/br/app/louvor-studio/id6826623809\n\n' +
         'O Louvor Studio tem plano grátis, e em Eu › Tutorial tem o passo a passo com as telas do app.',
-      link: 'https://louvorstudio.app.br', rotulo: 'Começar agora' }
+      link: 'https://louvorstudio.app.br', rotulo: 'Começar agora' },
+    // Sem espaço (04/12/2026): bandas sem nenhuma multitrack, ensinando a adicionar pela Biblioteca. Só para quem pode
+    // usar a Biblioteca (em teste, pagando ou cortesia) e só líderes (quem adiciona músicas). Sem aviso do iPhone, a pedido
+    // do usuário: a Biblioteca chega lá na 1.0.6 (em análise na Apple em 04/12/2026).
+    { nome: 'Sem espaço, líderes: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { papel: ['lider'], temp: [], uso: [], espaco: ['esp_nao'], sitb: ['s_teste', 's_pagando', 's_cortesia'] },
+      titulo: '{nome}, adicione a primeira multitrack da sua banda',
+      texto: 'É rápido: em Repertório, toque em Biblioteca do Louvor Studio, escolha a música e toque em Adicionar ao repertório. ' +
+        'A banda inteira já pode ensaiar com ela.',
+      link: '', rotulo: '' },
+    { nome: 'Sem espaço, líderes: e-mail', canais: { app: false, push: false, email: true },
+      grupo: { papel: ['lider'], temp: [], uso: [], espaco: ['esp_nao'], sitb: ['s_teste', 's_pagando', 's_cortesia'] },
+      titulo: '{nome}, adicione a primeira música da sua banda em 1 minuto',
+      texto: 'Oi, {nome}!\n\nA sua banda ainda não tem nenhuma multitrack no Louvor Studio. O jeito mais rápido de começar é pela Biblioteca do Louvor Studio: ' +
+        'mais de 100 multitracks prontas, cedidas por autores e produtores, sem precisar subir nenhum arquivo.\n\n' +
+        'Como adicionar uma música:\n\n' +
+        '1. Abra o Louvor Studio e vá na aba Repertório.\n2. No alto da lista, toque em Biblioteca do Louvor Studio.\n' +
+        '3. Escolha a música e toque em Adicionar ao repertório.\n4. Pronto! Abra a música e toque em Ensaiar com multitrack.\n\n' +
+        'A música entra no repertório da banda, e todo mundo pode ensaiar: volume, mudo e solo em cada instrumento, e repetir o trecho que precisar.\n\n' +
+        'Veja o passo a passo em vídeo: https://youtu.be/ZKadfXVvxFo',
+      link: 'https://louvorstudio.app.br', rotulo: 'Abrir o Louvor Studio' }
   ];
   function novoCm() {
     var f = {}; FILTROS.forEach(function (s) { f[s.id] = {}; });
