@@ -1006,7 +1006,27 @@
         '• Ensaie com a multitrack: deixe só o seu instrumento mais alto, ou tire ele para tocar junto.\n' +
         '• Dúvida? Em Eu › Falar com o Louvor Studio, a nossa equipe responde dentro do app.\n\n' +
         'É só entrar com a mesma conta de sempre.',
-      link: 'https://louvorstudio.app.br', rotulo: 'Abrir o Louvor Studio' }
+      link: 'https://louvorstudio.app.br', rotulo: 'Abrir o Louvor Studio' },
+    // Quentes: líderes em teste e usando (04/12/2026). Só o líder assina. O recado aparece também dentro do app do
+    // iPhone, e a Apple não deixa link para pagar fora (regra 3.1.1): por isso ele aponta para Eu › Plano da banda e
+    // fica sem link; o e-mail (fora do app) leva à página de planos.
+    { nome: 'Quentes, líderes: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { papel: ['lider'], temp: ['t_quente'] },
+      titulo: '{nome}, continue com a Biblioteca depois do teste',
+      texto: 'Que bom ver a sua banda usando o Louvor Studio! Os 7 dias grátis da Biblioteca estão acabando. Para continuar com as multitracks prontas, ' +
+        'mais pessoas e mais espaço, assine um plano em Eu › Plano da banda. O plano Banda sai por R$ 29,90 por mês.',
+      link: '', rotulo: '' },
+    { nome: 'Quentes, líderes: e-mail', canais: { app: false, push: false, email: true },
+      grupo: { papel: ['lider'], temp: ['t_quente'] },
+      titulo: '{nome}, não perca a Biblioteca da sua banda',
+      texto: 'Oi, {nome}!\n\nQue bom ver a sua banda usando o Louvor Studio nestes primeiros dias.\n\n' +
+        'Os 7 dias grátis da Biblioteca estão chegando ao fim. Com um plano pago, a banda continua com:\n\n' +
+        '• Biblioteca: mais de 100 multitracks prontas, cedidas por autores e produtores, para ensaiar sem subir nenhum arquivo.\n' +
+        '• Mais gente e mais espaço: até 20 pessoas e 20 GB no plano Banda (R$ 29,90 por mês), ou mais nos planos Ministério e Igreja.\n' +
+        '• Tudo o que vocês já usam: escalas, ensaio com multitrack, gravação da voz e conversa da banda.\n\n' +
+        'No plano anual, vocês pagam 10 meses e usam 12.\n\n' +
+        'Se preferir, o plano Grátis continua valendo, mas as músicas da Biblioteca ficam indisponíveis até a banda assinar.',
+      link: 'https://louvorstudio.app.br/planos/', rotulo: 'Ver os planos' }
   ];
   function novoCm() {
     var f = {}; FILTROS.forEach(function (s) { f[s.id] = {}; });
