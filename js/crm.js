@@ -962,7 +962,8 @@
     { id: 'sitb', tit: 'Situação da banda', ops: [['s_teste', 'Em teste'], ['s_acabou', 'Teste acabou'], ['s_pagando', 'Pagando'], ['s_cortesia', 'Cortesia'], ['s_atencao', 'Atenção']] },
     { id: 'situacao', tit: 'Situação', ops: [['nova', 'Conta nova (até 7 dias)'], ['sem_resposta', 'Escala sem resposta'], ['nao_ensaiou', 'Escalados que não marcaram Ensaiei'],
       ['sem_celular', 'Sem notificação no celular'], ['contato', 'Com contato marcado']] },
-    { id: 'onde', tit: 'Onde usa', ops: [['android', 'Android'], ['ios', 'iPhone'], ['site', 'Site']] },
+    { id: 'onde', tit: 'Onde usa', ops: [['android', 'Android'], ['ios', 'iPhone'], ['site', 'Site'],
+      ['so_site', 'Só no site', 'Usa só pelo navegador: nunca abriu o app de Android nem o de iPhone']] },
     // Os mesmos de CRM › Bandas (04/12/2026), aqui por pessoa.
     { id: 'uso', tit: 'Uso', ops: [['sem_entrar2', 'Sem entrar há 2 dias ou mais']] },
     { id: 'espaco', tit: 'Espaço da banda', ops: [['esp_usou', 'Usou espaço'], ['esp_nao', 'Não usou espaço']] }];
@@ -1120,6 +1121,102 @@
         '3. Escolha a música e toque em Adicionar ao repertório.\n4. Pronto! Abra a música e toque em Ensaiar com multitrack.\n\n' +
         'A música entra no repertório da banda, e todo mundo pode ensaiar: volume, mudo e solo em cada instrumento, e repetir o trecho que precisar.\n\n' +
         'Veja o passo a passo em vídeo: https://youtu.be/ZKadfXVvxFo',
+      link: 'https://louvorstudio.app.br', rotulo: 'Abrir o Louvor Studio' },
+    // Um texto para cada grupo de pessoas que ainda não tinha (aprovados em 04/12/2026).
+    { nome: 'Conta nova, líderes: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { papel: ['lider'], situacao: ['nova'] },
+      titulo: '{nome}, os 3 primeiros passos da sua banda',
+      texto: 'Convide o pessoal em Banda › Convidar pessoas, adicione as músicas em Repertório (a Biblioteca tem multitracks prontas) e monte a primeira escala ' +
+        'em Escalas › Nova escala. Em Eu › Tutorial tem o passo a passo com as telas.',
+      link: '', rotulo: '' },
+    { nome: 'Conta nova, líderes: e-mail', canais: { app: false, push: false, email: true },
+      grupo: { papel: ['lider'], situacao: ['nova'] },
+      titulo: '{nome}, comece a sua banda no Louvor Studio em 3 passos',
+      texto: 'Oi, {nome}!\n\nQue bom ter a sua banda com a gente. Para começar:\n\n' +
+        '1. Convide o pessoal: em Banda › Convidar pessoas, mande o código pelo WhatsApp.\n' +
+        '2. Adicione as músicas: em Repertório, suba as suas multitracks ou pegue prontas na Biblioteca.\n' +
+        '3. Monte a primeira escala: em Escalas › Nova escala. Cada um confirma pelo celular.\n\n' +
+        'Em Eu › Tutorial tem o passo a passo com as telas do app. Dúvida? É só responder este e-mail.',
+      link: 'https://louvorstudio.app.br', rotulo: 'Abrir o Louvor Studio' },
+    { nome: 'Conta nova, integrantes: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { papel: ['liderado'], situacao: ['nova'] },
+      titulo: '{nome}, bem-vindo à banda!',
+      texto: 'Marque em Eu › Meu perfil o que você faz na banda (voz, violão, bateria…): assim você aparece na hora de montar a escala. ' +
+        'E se tiver dias em que não pode, marque em Dias que não posso.',
+      link: '', rotulo: '' },
+    { nome: 'Conta nova, integrantes: e-mail', canais: { app: false, push: false, email: true },
+      grupo: { papel: ['liderado'], situacao: ['nova'] },
+      titulo: '{nome}, bem-vindo ao Louvor Studio',
+      texto: 'Oi, {nome}!\n\nVocê entrou na sua banda no Louvor Studio. Duas coisas rápidas:\n\n' +
+        '• Em Eu › Meu perfil, marque o que você faz na banda. Assim você aparece na hora da escala.\n' +
+        '• Em Dias que não posso, marque as datas em que não vai estar.\n\n' +
+        'Quando for escalado, você recebe um aviso e confirma num toque. Na ficha de cada música dá para ensaiar com a multitrack.',
+      link: 'https://louvorstudio.app.br', rotulo: 'Abrir o Louvor Studio' },
+    { nome: 'Integrantes em teste: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { papel: ['liderado'], temp: ['t_quente', 't_morno'], sitb: ['s_teste'] },
+      titulo: '{nome}, ensaie com as multitracks da Biblioteca',
+      texto: 'A sua banda está nos 7 dias grátis da Biblioteca do Louvor Studio. Abra as músicas do próximo culto e ensaie com a multitrack: ' +
+        'deixe o seu instrumento mais alto ou tire ele para tocar junto.',
+      link: '', rotulo: '' },
+    { nome: 'Escala sem resposta: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { situacao: ['sem_resposta'] },
+      titulo: '{nome}, você tem escala para confirmar',
+      texto: 'Abra Escalas › Minhas e toque em Confirmar ou Não posso. Assim quem monta a escala sabe com quem pode contar.',
+      link: '', rotulo: '' },
+    { nome: 'Escalados sem Ensaiei: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { situacao: ['nao_ensaiou'] },
+      titulo: '{nome}, já ensaiou as músicas da escala?',
+      texto: 'Abra a sua escala, toque em cada música para ensaiar com a multitrack e marque Ensaiei quando estiver pronto. ' +
+        'O líder vê quanto a banda já está preparada.',
+      link: '', rotulo: '' },
+    { nome: 'Sem notificação: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { situacao: ['sem_celular'], onde: ['android', 'ios'] },
+      titulo: '{nome}, ligue os avisos do Louvor Studio',
+      texto: 'Sem os avisos, você não fica sabendo quando é escalado nem das mensagens da banda. No celular, vá em Configurações › Apps › Louvor Studio › ' +
+        'Notificações e ative.',
+      link: '', rotulo: '' },
+    { nome: 'Sem notificação: e-mail', canais: { app: false, push: false, email: true },
+      grupo: { situacao: ['sem_celular'], onde: ['android', 'ios'] },
+      titulo: '{nome}, não perca as escalas da sua banda',
+      texto: 'Oi, {nome}!\n\nOs avisos do Louvor Studio estão desligados no seu celular, e por isso você pode não ficar sabendo quando for escalado ' +
+        'nem das mensagens da banda.\n\nPara ligar: Configurações do celular › Apps › Louvor Studio › Notificações › Ativar.\n\n' +
+        'Ainda não tem o app?\nAndroid: https://play.google.com/store/apps/details?id=br.louvorstudio.app\niPhone: https://apps.apple.com/br/app/louvor-studio/id6826623809',
+      link: '', rotulo: '' },
+    { nome: 'Só no site: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { onde: ['so_site'] },
+      titulo: '{nome}, o Louvor Studio agora tem app',
+      texto: 'Baixe o app e receba na hora os avisos de escala e as mensagens da banda. É a mesma conta. No iPhone, procure Louvor Studio na App Store.',
+      link: 'https://play.google.com/store/apps/details?id=br.louvorstudio.app', rotulo: 'Baixar para Android' },
+    { nome: 'Só no site: e-mail', canais: { app: false, push: false, email: true },
+      grupo: { onde: ['so_site'] },
+      titulo: '{nome}, leve a sua banda no bolso',
+      texto: 'Oi, {nome}!\n\nO Louvor Studio agora tem app para Android e iPhone. Com ele, você recebe na hora os avisos de escala e as mensagens da banda, ' +
+        'e ensaia com a multitrack direto no celular. É a mesma conta que você já usa no site.\n\n' +
+        'Android: https://play.google.com/store/apps/details?id=br.louvorstudio.app\niPhone: https://apps.apple.com/br/app/louvor-studio/id6826623809',
+      link: 'https://play.google.com/store/apps/details?id=br.louvorstudio.app', rotulo: 'Baixar para Android' },
+    { nome: 'Sem banda: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { plano: ['sem_banda'], temp: ['t_morno', 't_gelado'] },
+      titulo: '{nome}, falta só entrar na sua banda',
+      texto: 'Peça ao líder o código de convite e toque em Entrar com código. Se você é o líder, toque em Criar banda e convide o pessoal.',
+      link: '', rotulo: '' },
+    { nome: 'Sem banda: e-mail', canais: { app: false, push: false, email: true },
+      grupo: { plano: ['sem_banda'], temp: ['t_morno', 't_gelado'] },
+      titulo: '{nome}, falta só um passo',
+      texto: 'Oi, {nome}!\n\nVocê já tem conta no Louvor Studio, mas ainda não está numa banda.\n\n' +
+        '• A sua banda já usa o Louvor Studio? Peça o código de convite ao líder e toque em Entrar com código.\n' +
+        '• Você é o líder? Toque em Criar banda e convide o pessoal pelo código ou pelo WhatsApp.\n\n' +
+        'O Louvor Studio tem plano grátis.',
+      link: 'https://louvorstudio.app.br', rotulo: 'Abrir o Louvor Studio' },
+    { nome: 'Atenção, líderes: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { papel: ['lider'], sitb: ['s_atencao'] },
+      titulo: '{nome}, confira o plano da sua banda',
+      texto: 'Encontramos uma pendência no pagamento do plano. Veja os detalhes em Eu › Plano da banda. Enquanto isso, nada é apagado.',
+      link: '', rotulo: '' },
+    { nome: 'Atenção, líderes: e-mail', canais: { app: false, push: false, email: true },
+      grupo: { papel: ['lider'], sitb: ['s_atencao'] },
+      titulo: '{nome}, há uma pendência no plano da sua banda',
+      texto: 'Oi, {nome}!\n\nEncontramos uma pendência no pagamento do plano da sua banda. O plano continua valendo por enquanto. Se não for resolvido, ' +
+        'a banda volta ao Grátis, e nada do que vocês guardaram é apagado.\n\nOs detalhes estão em Eu › Plano da banda. Precisa de ajuda? É só responder este e-mail.',
       link: 'https://louvorstudio.app.br', rotulo: 'Abrir o Louvor Studio' }
   ];
   function novoCm() {
@@ -1171,6 +1268,8 @@
       case 'android': case 'ios': return (p.plataformas || []).indexOf(op) >= 0 || (p.celulares || []).indexOf(op) >= 0;
       case 'site': return (p.plataformas || []).indexOf('site') >= 0;
       case 'sem_entrar2': return semEntrar(p);
+      case 'so_site': return (p.plataformas || []).indexOf('site') >= 0
+        && !(p.plataformas || []).some(function (x) { return x === 'android' || x === 'ios'; }) && !(p.celulares || []).length;
       case 'esp_usou': case 'esp_nao':
         return (p.bandas || []).some(function (pb) {
           var b = (C.bandas || []).find(function (x) { return x.id === pb.id; });
@@ -1400,11 +1499,12 @@
               if (!m) return;
               if ((M.titulo.trim() || M.texto.trim()) && !confirm('Trocar o que está escrito pelo texto pronto "' + m.nome + '"?')) return;
               M.canais = Object.assign({}, m.canais); M.titulo = m.titulo; M.texto = m.texto; M.link = m.link; M.rotulo = m.rotulo;
-              // Texto pronto com público: em "Um grupo", marca o papel e a temperatura (o resto dos filtros fica como estava).
-              if (m.grupo && M.modo === 'grupo') Object.keys(m.grupo).forEach(function (k) {
-                M.f[k] = {}; m.grupo[k].forEach(function (op) { M.f[k][op] = true; });
+              // Texto pronto com público: em "Um grupo", limpa os filtros e marca só o público do texto (dá para mudar depois).
+              if (m.grupo && M.modo === 'grupo') {
+                FILTROS.forEach(function (g) { M.f[g.id] = {}; });
+                Object.keys(m.grupo).forEach(function (k) { m.grupo[k].forEach(function (op) { M.f[k][op] = true; }); });
                 M.fora = {};
-              });
+              }
               render();
             } }, h('option', { value: '' }, 'Escolher um texto pronto…'),
               // Agrupa pelo começo do nome ("Quentes, líderes: e-mail" → grupo "Quentes", opção "líderes: e-mail").
