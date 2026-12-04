@@ -334,6 +334,12 @@
       h('i', { style: { width: Math.max(Number(b.espaco_usado || 0) > 0 ? 2 : 0, p) + '%' } }));
   }
   function bandasReais() { return (C.bandas || []).filter(function (b) { return !b.interna; }); }
+  /** A banda já ocupou espaço (multitrack, gravação ou música da Biblioteca, que conta no espaço do plano). */
+  function usouEspaco(b) { return Number(b.espaco_usado || 0) > 0; }
+  /** Pessoa sem entrar no app há 2 dias ou mais (ou que nunca usou). */
+  function semEntrar(p) { var d = dias(p.ultimo_uso); return d === null || d >= 2; }
+  /** Banda em que ninguém entrou há 2 dias ou mais. */
+  function bandaParada(b) { var d = dias(b.ultimo_uso); return d === null || d >= 2; }
   function semBanda() { return C.pessoas.filter(function (p) { return !(p.bandas || []).length; }); }
   function membrosDe(id) { return C.pessoas.filter(function (p) { return (p.bandas || []).some(function (b) { return b.id === id; }); }); }
   function liderDe(b) { return C.pessoas.find(function (p) { return p.id === b.lider_id; }); }
@@ -362,11 +368,18 @@
   function usaEm(p, plat) { return (p.plataformas || []).indexOf(plat) >= 0 || (plat !== 'site' && (p.celulares || []).indexOf(plat) >= 0); }
   function bandasView() {
     var q = C.q.trim().toLowerCase(), filtro = C.sit || 'todas', plat = C.plat || 'todas', todas = bandasReais();
+    var esp = C.esp || 'todas', ina = (C.ina || 'todas') === 'ina2';
     var naPlat = plat === 'todas' ? null : {};
     if (naPlat) C.pessoas.forEach(function (p) { if (usaEm(p, plat)) (p.bandas || []).forEach(function (b) { naPlat[b.id] = true; }); });
+    var contEsp = { todas: todas.length, usou: todas.filter(usouEspaco).length };
+    contEsp.nao = contEsp.todas - contEsp.usou;
+    var contIna = { todas: todas.length, ina2: todas.filter(bandaParada).length };
     var contPlat = { todas: C.pessoas.length };
     DISP.forEach(function (d) { contPlat[d[0]] = C.pessoas.filter(function (p) { return usaEm(p, d[0]); }).length; });
-    var pessoasPlat = naPlat ? C.pessoas.filter(function (p) { return usaEm(p, plat) && (!q || achaTexto(q, [p.nome, p.email])); }) : [];
+    var pessoasPlat = naPlat || ina ? C.pessoas.filter(function (p) {
+      return (!naPlat || usaEm(p, plat)) && (!ina || semEntrar(p)) && (!q || achaTexto(q, [p.nome, p.email]));
+    }).sort(function (a, b) { return ms(a.ultimo_uso) - ms(b.ultimo_uso); }) : [];
+    var contPessoasIna = C.pessoas.filter(semEntrar).length;
     var cont = { todas: todas.length, sembanda: semBanda().length };
     SIT.forEach(function (s) { cont[s[0]] = todas.filter(function (b) { return situacao(b).k === s[0]; }).length; });
     var textoMembros = {};
@@ -374,9 +387,12 @@
     var B = todas.filter(function (b) {
       if (filtro !== 'todas' && situacao(b).k !== filtro) return false;
       if (naPlat && !naPlat[b.id]) return false;
+      if (esp === 'usou' && !usouEspaco(b)) return false;
+      if (esp === 'nao' && usouEspaco(b)) return false;
+      if (ina && !bandaParada(b)) return false;
       return !q || achaTexto(q, [b.nome, b.lider_nome, b.lider_email, textoMembros[b.id]]);
     }).sort(ordemBandas(C.ordemB || 'prazo'));
-    var soltas = semBanda().filter(function (p) { return (!q || achaTexto(q, [p.nome, p.email])) && (!naPlat || usaEm(p, plat)); });
+    var soltas = semBanda().filter(function (p) { return (!q || achaTexto(q, [p.nome, p.email])) && (!naPlat || usaEm(p, plat)) && (!ina || semEntrar(p)); });
     var achadas = q && filtro !== 'sembanda' ? C.pessoas.filter(function (p) { return achaTexto(q, [p.nome, p.email]); }) : [];
     var busca = h('input', { type: 'search', value: C.q, placeholder: 'Buscar banda, pessoa ou e-mail', 'aria-label': 'Buscar bandas e pessoas',
       oninput: function (e) { C.q = e.target.value; var pos = e.target.selectionStart; render(); var i = root.querySelector('.crm-busca input'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } } });
@@ -395,6 +411,19 @@
             return h('button', { class: 'chiptog' + (plat === d[0] ? ' on' : ''), 'aria-pressed': String(plat === d[0]), title: d[0] === 'todas' ? 'Todas as pessoas' : 'Pessoas que usam no ' + d[1],
               onclick: function () { C.plat = d[0]; render(); } },
               d[2] ? ic(d[2], 13) : null, d[1] + ' (' + num(contPlat[d[0]]) + ')');
+          })),
+        h('div', { class: 'crm-chips', role: 'group', 'aria-label': 'Espaço' },
+          h('span', { class: 'muted small crm-chips-rot' }, 'Espaço'),
+          [['todas', 'Todas', 'Todas as bandas'], ['usou', 'Usou espaço', 'Subiram multitrack ou gravação, ou adicionaram música da Biblioteca'],
+           ['nao', 'Não usou espaço', 'Nada no espaço da banda ainda']].map(function (d) {
+            return h('button', { class: 'chiptog' + (esp === d[0] ? ' on' : ''), 'aria-pressed': String(esp === d[0]), title: d[2],
+              onclick: function () { C.esp = d[0]; render(); } }, d[1] + ' (' + num(contEsp[d[0]]) + ')');
+          })),
+        h('div', { class: 'crm-chips', role: 'group', 'aria-label': 'Uso' },
+          h('span', { class: 'muted small crm-chips-rot' }, 'Uso'),
+          [['todas', 'Todas', 'Todas as bandas'], ['ina2', 'Sem entrar há 2 dias ou mais', 'Bandas em que ninguém entrou há 2 dias ou mais; embaixo, as pessoas sem entrar']].map(function (d) {
+            return h('button', { class: 'chiptog' + ((C.ina || 'todas') === d[0] ? ' on' : ''), 'aria-pressed': String((C.ina || 'todas') === d[0]), title: d[2],
+              onclick: function () { C.ina = d[0]; render(); } }, d[1] + ' (' + num(contIna[d[0]]) + (d[0] === 'ina2' ? (contIna.ina2 === 1 ? ' banda · ' : ' bandas · ') + num(contPessoasIna) + (contPessoasIna === 1 ? ' pessoa' : ' pessoas') : '') + ')');
           }))),
       h('div', { class: 'crm-acoes' },
         h('span', { class: 'muted small' }, filtro === 'sembanda' ? n + (n === 1 ? ' conta sem banda' : ' contas sem banda') : n + (n === 1 ? ' banda' : ' bandas')),
@@ -410,11 +439,15 @@
             h('div', { class: 'crm-th' }, h('span', null, 'Banda'), h('span', null, 'Situação'), h('span', null, 'Uso'), h('span', null, 'Pessoas'), h('span', null, 'Repertório'), h('span', null, 'Espaço')),
             B.slice(0, 300).map(linhaBanda))
           : h('div', { class: 'crm-vazio' }, h('div', { class: 'semi hi' }, 'Nenhuma banda com esses filtros'),
-              h('button', { class: 'btn2', onclick: function () { C.q = ''; C.sit = 'todas'; render(); } }, 'Limpar os filtros')),
-      naPlat && filtro !== 'sembanda' ? h('section', { class: 'crm-painel' },
-        h('div', { class: 'crm-tit' }, h('h2', null, 'Pessoas que usam no ' + (DISP.find(function (d) { return d[0] === plat; }) || [0, plat])[1],
+              h('button', { class: 'btn2', onclick: function () { C.q = ''; C.sit = 'todas'; C.plat = 'todas'; C.esp = 'todas'; C.ina = 'todas'; render(); } }, 'Limpar os filtros')),
+      (naPlat || ina) && filtro !== 'sembanda' ? h('section', { class: 'crm-painel' },
+        h('div', { class: 'crm-tit' }, h('h2', null, (ina ? 'Pessoas sem entrar há 2 dias ou mais' : 'Pessoas')
+            + (naPlat ? (ina ? ', no ' : ' que usam no ') + (DISP.find(function (d) { return d[0] === plat; }) || [0, plat])[1] : ''),
           h('span', { class: 'crm-cont' }, String(pessoasPlat.length))),
-          h('button', { class: 'btn2 crm-btn', onclick: function () { exportar(pessoasPlat); } }, ic('download', 15), 'Planilha')),
+          h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+            ina && pessoasPlat.length ? h('button', { class: 'btn2 crm-btn', onclick: function () { irComunicar(pessoasPlat); } }, ic('send', 15), 'Falar com todos') : null,
+            h('button', { class: 'btn2 crm-btn', onclick: function () { exportar(pessoasPlat); } }, ic('download', 15), 'Planilha'))),
+        ina ? h('div', { class: 'muted small' }, 'Quem está há 2 dias ou mais sem usar o app (inclui quem nunca usou), de qualquer banda. Quem está parado há mais tempo vem primeiro.') : null,
         pessoasPlat.length ? listaPessoas(pessoasPlat.slice(0, 200)) : h('div', { class: 'muted small' }, 'Ninguém com esses filtros.'),
         pessoasPlat.length > 200 ? h('div', { class: 'muted small' }, 'Mostrando 200 de ' + pessoasPlat.length + '. A planilha tem todas.') : null) : null,
       achadas.length && !naPlat ? h('section', { class: 'crm-painel' },

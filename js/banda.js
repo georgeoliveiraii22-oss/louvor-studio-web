@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.41.1', [
+      'Melhorias internas no painel da equipe.'
+    ]],
     ['1.41.0', [
       'O app do Louvor Studio chegou à Google Play: agora tem app para Android e para iPhone.'
     ]],
