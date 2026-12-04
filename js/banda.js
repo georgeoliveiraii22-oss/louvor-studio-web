@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.41.2', [
+      'Melhorias internas no painel da equipe.'
+    ]],
     ['1.41.1', [
       'Melhorias internas no painel da equipe.'
     ]],

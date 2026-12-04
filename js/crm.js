@@ -965,7 +965,38 @@
       link: 'https://louvorstudio.app.br/pesquisa/', rotulo: 'Responder' },
     { nome: 'Pesquisa: e-mail', canais: { app: false, push: false, email: true }, titulo: 'Como está o Louvor Studio para a sua banda?',
       texto: 'Olá, {nome}!\n\nQueremos saber como está sendo a sua experiência. São poucas perguntas e leva 1 minuto.\n\nO que você contar vai ajudar a decidir o que melhorar primeiro.',
-      link: 'https://louvorstudio.app.br/pesquisa/', rotulo: 'Responder' }
+      link: 'https://louvorstudio.app.br/pesquisa/', rotulo: 'Responder' },
+    // Volta de quem parou de usar (aprovados em 04/12/2026). `grupo` marca o público em "Um grupo" (dá para mudar).
+    { nome: 'Volta, líderes: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { papel: ['lider'], temp: ['esfriando', 'risco', 'parada'] },
+      titulo: '{nome}, o Louvor Studio está de cara nova',
+      texto: 'Agora tem app para Android e iPhone, a escala do mês pode ser montada sozinha e a banda recebe os avisos na hora. Que tal montar a próxima escala por aqui?',
+      link: 'https://louvorstudio.app.br', rotulo: 'Abrir o Louvor Studio' },
+    { nome: 'Volta, líderes: e-mail', canais: { app: false, push: false, email: true },
+      grupo: { papel: ['lider'], temp: ['esfriando', 'risco', 'parada'] },
+      titulo: '{nome}, a escala da sua banda ficou mais fácil',
+      texto: 'Oi, {nome}!\n\nFaz um tempo que você não passa pelo Louvor Studio, e muita coisa mudou desde então:\n\n' +
+        '• App para Android e iPhone: a banda inteira no celular, com aviso na hora quando alguém é escalado.\n' +
+        '• Escala automática: o app monta o mês respeitando os dias que cada um não pode. Você só confere e publica.\n' +
+        '• Ensaio com multitrack: cada integrante liga e desliga instrumentos e repete o trecho que precisa estudar.\n' +
+        '• Fale com a gente: em Eu › Falar com o Louvor Studio, a nossa equipe responde dentro do app.\n\n' +
+        'O plano grátis continua valendo para a sua banda. Que tal montar a próxima escala por lá?',
+      link: 'https://louvorstudio.app.br', rotulo: 'Montar a próxima escala' },
+    { nome: 'Volta, integrantes: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { papel: ['liderado'], temp: ['esfriando', 'risco', 'parada'] },
+      titulo: '{nome}, sua banda está te esperando',
+      texto: 'Agora o Louvor Studio tem app para Android e iPhone. Confirme as suas escalas num toque e ensaie as músicas do próximo culto com a multitrack.',
+      link: 'https://louvorstudio.app.br', rotulo: 'Ver as minhas escalas' },
+    { nome: 'Volta, integrantes: e-mail', canais: { app: false, push: false, email: true },
+      grupo: { papel: ['liderado'], temp: ['esfriando', 'risco', 'parada'] },
+      titulo: '{nome}, ensaie as músicas do próximo culto no celular',
+      texto: 'Oi, {nome}!\n\nSentimos sua falta no Louvor Studio. Agora ficou ainda mais simples acompanhar a sua banda:\n\n' +
+        '• App para Android e iPhone, com aviso na hora quando você for escalado.\n' +
+        '• Confirme ou avise que não pode num toque, sem precisar procurar no grupo.\n' +
+        '• Ensaie com a multitrack: deixe só o seu instrumento mais alto, ou tire ele para tocar junto.\n' +
+        '• Dúvida? Em Eu › Falar com o Louvor Studio, a nossa equipe responde dentro do app.\n\n' +
+        'É só entrar com a mesma conta de sempre.',
+      link: 'https://louvorstudio.app.br', rotulo: 'Abrir o Louvor Studio' }
   ];
   function novoCm() {
     var f = {}; FILTROS.forEach(function (s) { f[s.id] = {}; });
@@ -1210,7 +1241,13 @@
           h('div', { class: 'row crm-modelos', style: { gap: '8px', flexWrap: 'wrap', alignItems: 'center' } }, h('span', { class: 'muted small' }, 'Texto pronto:'),
             MODELOS.map(function (m) { return h('button', { class: 'chiptog', onclick: function () {
               if ((M.titulo.trim() || M.texto.trim()) && !confirm('Trocar o que está escrito pelo texto pronto "' + m.nome + '"?')) return;
-              M.canais = Object.assign({}, m.canais); M.titulo = m.titulo; M.texto = m.texto; M.link = m.link; M.rotulo = m.rotulo; render();
+              M.canais = Object.assign({}, m.canais); M.titulo = m.titulo; M.texto = m.texto; M.link = m.link; M.rotulo = m.rotulo;
+              // Texto pronto com público: em "Um grupo", marca o papel e a temperatura (o resto dos filtros fica como estava).
+              if (m.grupo && M.modo === 'grupo') Object.keys(m.grupo).forEach(function (k) {
+                M.f[k] = {}; m.grupo[k].forEach(function (op) { M.f[k][op] = true; });
+                M.fora = {};
+              });
+              render();
             } }, m.nome); })),
           h('div', { class: 'crm-canais' },
             canal('app', 'Recado no app', 'Janela ao abrir o app, uma vez só'),
