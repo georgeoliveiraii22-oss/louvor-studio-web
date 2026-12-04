@@ -1026,7 +1026,81 @@
         '• Tudo o que vocês já usam: escalas, ensaio com multitrack, gravação da voz e conversa da banda.\n\n' +
         'No plano anual, vocês pagam 10 meses e usam 12.\n\n' +
         'Se preferir, o plano Grátis continua valendo, mas as músicas da Biblioteca ficam indisponíveis até a banda assinar.',
-      link: 'https://louvorstudio.app.br/planos/', rotulo: 'Ver os planos' }
+      link: 'https://louvorstudio.app.br/planos/', rotulo: 'Ver os planos' },
+    // Um texto para cada temperatura (04/12/2026). O recado também aparece no app do iPhone: nada de link para pagar
+    // fora (regra 3.1.1 da Apple); o caminho é Eu › Plano da banda. O e-mail (fora do app) pode levar à página de planos.
+    { nome: 'Mornos, líderes: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { papel: ['lider'], temp: ['t_morno'] },
+      titulo: '{nome}, a Biblioteca da sua banda está esperando',
+      texto: 'Vocês ainda estão nos 7 dias grátis da Biblioteca. Que tal adicionar agora as músicas do próximo culto? Em Repertório › Biblioteca, ' +
+        'escolha a música e toque em Adicionar: a banda inteira já pode ensaiar com a multitrack.',
+      link: '', rotulo: '' },
+    { nome: 'Mornos, líderes: e-mail', canais: { app: false, push: false, email: true },
+      grupo: { papel: ['lider'], temp: ['t_morno'] },
+      titulo: '{nome}, aproveite os dias grátis da Biblioteca',
+      texto: 'Oi, {nome}!\n\nA sua banda ainda está nos 7 dias grátis da Biblioteca do Louvor Studio: mais de 100 multitracks prontas, cedidas por autores e produtores.\n\n' +
+        'Uma dica para aproveitar: adicione agora as músicas do próximo culto.\n\n' +
+        '1. Abra o Louvor Studio e vá em Repertório.\n2. Toque em Biblioteca do Louvor Studio.\n3. Escolha a música e toque em Adicionar ao repertório.\n\n' +
+        'Pronto: a banda inteira já pode ensaiar, cada um no seu celular, ligando e desligando os instrumentos.\n\n' +
+        'Veja o passo a passo em vídeo: https://youtu.be/ZKadfXVvxFo',
+      link: 'https://louvorstudio.app.br', rotulo: 'Abrir a Biblioteca' },
+    { nome: 'Frios, líderes: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { papel: ['lider'], temp: ['t_frio'] },
+      titulo: '{nome}, o teste da Biblioteca acabou',
+      texto: 'Se vocês adicionaram músicas da Biblioteca, elas continuam guardadas no repertório. Para voltar a ensaiar com elas, é só assinar um plano em ' +
+        'Eu › Plano da banda. Ficou alguma dúvida? Fale com a gente em Eu › Falar com o Louvor Studio.',
+      link: '', rotulo: '' },
+    { nome: 'Frios, líderes: e-mail', canais: { app: false, push: false, email: true },
+      grupo: { papel: ['lider'], temp: ['t_frio'] },
+      titulo: '{nome}, o teste da Biblioteca da sua banda terminou',
+      texto: 'Oi, {nome}!\n\nO teste grátis da Biblioteca da sua banda terminou. Se vocês adicionaram músicas da Biblioteca, elas continuam no repertório: ' +
+        'só voltam a tocar quando a banda assina um plano.\n\n' +
+        'Com o plano Banda (R$ 29,90 por mês), vocês têm a Biblioteca inteira, até 20 pessoas e 20 GB para as suas multitracks. No plano anual, pagam 10 meses e usam 12.\n\n' +
+        'Se alguma coisa não funcionou como vocês esperavam, conte pra gente: é só responder este e-mail. A sua opinião ajuda a decidir o que melhorar primeiro.',
+      link: 'https://louvorstudio.app.br/planos/', rotulo: 'Ver os planos' },
+    { nome: 'Gelados, todos: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { papel: [], temp: ['t_gelado'] },
+      titulo: '{nome}, sentimos sua falta',
+      texto: 'Faz um tempo que você não aparece por aqui. O que faltou no Louvor Studio para a sua banda? Conte pra gente em Eu › Falar com o Louvor Studio: ' +
+        'a nossa equipe lê todas as mensagens.',
+      link: '', rotulo: '' },
+    { nome: 'Gelados, todos: e-mail', canais: { app: false, push: false, email: true },
+      grupo: { papel: [], temp: ['t_gelado'] },
+      titulo: '{nome}, o que faltou no Louvor Studio?',
+      texto: 'Oi, {nome}!\n\nFaz um tempo que você não usa o Louvor Studio, e queremos entender o porquê. Pode ser bem curtinho: o que faltou, o que atrapalhou, ' +
+        'ou o que faria você voltar?\n\nÉ só responder este e-mail. A nossa equipe lê todas as respostas.\n\n' +
+        'E se quiser dar mais uma chance: o plano Grátis continua valendo, com escalas, repertório e a conversa da banda, agora também nos apps para Android e iPhone.',
+      link: 'https://louvorstudio.app.br', rotulo: 'Abrir o Louvor Studio' },
+    { nome: 'Clientes, todos: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { papel: [], temp: ['t_cliente'] },
+      titulo: '{nome}, duas dicas para a sua banda',
+      texto: 'Obrigado por usar o Louvor Studio com a sua banda! Em Repertório › Biblioteca há mais de 100 multitracks prontas para adicionar. ' +
+        'E na ficha de cada música, Vozes para estudar toca a voz de quem já gravou o seu naipe.',
+      link: '', rotulo: '' },
+    { nome: 'Clientes, líderes: e-mail', canais: { app: false, push: false, email: true },
+      grupo: { papel: ['lider'], temp: ['t_cliente'] },
+      titulo: '{nome}, obrigado por confiar o ensaio da sua banda ao Louvor Studio',
+      texto: 'Oi, {nome}!\n\nObrigado por ter a sua banda no Louvor Studio. Separamos três recursos que muitos líderes ainda não usam:\n\n' +
+        '• Escala automática: em Escalas › Gerenciar escalas, o app monta o mês respeitando os dias que cada um não pode. Você só confere e publica.\n' +
+        '• Biblioteca: mais de 100 multitracks prontas em Repertório › Biblioteca, sem precisar subir nenhum arquivo.\n' +
+        '• Vozes para estudar: quem canta grava a própria voz, você aprova, e o resto do naipe ouve na ficha da música.\n\n' +
+        'Precisa de ajuda com algo? Responda este e-mail ou fale com a gente em Eu › Falar com o Louvor Studio.',
+      link: 'https://louvorstudio.app.br', rotulo: 'Abrir o Louvor Studio' },
+    { nome: 'Nunca usaram, todos: recado + notificação', canais: { app: true, push: true, email: false },
+      grupo: { papel: [], temp: ['nunca'] },
+      titulo: '{nome}, vamos começar?',
+      texto: 'Para começar, crie a sua banda (você será o líder) ou entre na banda que já existe com o código de convite que o líder enviou. ' +
+        'Em Eu › Tutorial tem o passo a passo com as telas do app.',
+      link: '', rotulo: '' },
+    { nome: 'Nunca usaram, todos: e-mail', canais: { app: false, push: false, email: true },
+      grupo: { papel: [], temp: ['nunca'] },
+      titulo: '{nome}, a sua conta no Louvor Studio está pronta',
+      texto: 'Oi, {nome}!\n\nVocê criou a sua conta no Louvor Studio. Para começar, são dois caminhos:\n\n' +
+        '• Você é o líder? Crie a banda e convide o pessoal pelo código de convite ou pelo WhatsApp.\n' +
+        '• A sua banda já usa o Louvor Studio? Peça o código de convite ao líder e toque em Entrar com código.\n\n' +
+        'Dá para usar no navegador do celular e do computador, ou baixar o app:\nAndroid: https://play.google.com/store/apps/details?id=br.louvorstudio.app\niPhone: https://apps.apple.com/br/app/louvor-studio/id6826623809\n\n' +
+        'O Louvor Studio tem plano grátis, e em Eu › Tutorial tem o passo a passo com as telas do app.',
+      link: 'https://louvorstudio.app.br', rotulo: 'Começar agora' }
   ];
   function novoCm() {
     var f = {}; FILTROS.forEach(function (s) { f[s.id] = {}; });
@@ -1299,8 +1373,11 @@
           paraQuem, quem),
         h('section', { class: 'crm-painel' },
           h('div', { class: 'crm-tit' }, h('h2', null, '2. Por onde e o quê')),
-          h('div', { class: 'row crm-modelos', style: { gap: '8px', flexWrap: 'wrap', alignItems: 'center' } }, h('span', { class: 'muted small' }, 'Texto pronto:'),
-            MODELOS.map(function (m) { return h('button', { class: 'chiptog', onclick: function () {
+          h('label', { class: 'crm-sel crm-modelos' }, h('span', { class: 'muted small' }, 'Texto pronto (preenche o texto e marca o público)'),
+            h('select', { 'aria-label': 'Texto pronto', onchange: function (e) {
+              var m = MODELOS[Number(e.target.value)];
+              e.target.value = '';
+              if (!m) return;
               if ((M.titulo.trim() || M.texto.trim()) && !confirm('Trocar o que está escrito pelo texto pronto "' + m.nome + '"?')) return;
               M.canais = Object.assign({}, m.canais); M.titulo = m.titulo; M.texto = m.texto; M.link = m.link; M.rotulo = m.rotulo;
               // Texto pronto com público: em "Um grupo", marca o papel e a temperatura (o resto dos filtros fica como estava).
@@ -1309,7 +1386,15 @@
                 M.fora = {};
               });
               render();
-            } }, m.nome); })),
+            } }, h('option', { value: '' }, 'Escolher um texto pronto…'),
+              // Agrupa pelo começo do nome ("Quentes, líderes: e-mail" → grupo "Quentes", opção "líderes: e-mail").
+              MODELOS.reduce(function (gs, m, i) {
+                var g = m.nome.split(/[,:]/)[0], resto = m.nome.slice(g.length).replace(/^[,:]\s*/, '');
+                var og = gs.find(function (x) { return x.label === g; });
+                if (!og) { og = h('optgroup', { label: g }); gs.push(og); }
+                og.appendChild(h('option', { value: String(i) }, resto || m.nome));
+                return gs;
+              }, []))),
           h('div', { class: 'crm-canais' },
             canal('app', 'Recado no app', 'Janela ao abrir o app, uma vez só'),
             canal('push', 'Notificação no celular', M.canais.app ? comCel + ' de ' + lista.length + ' têm notificação ligada' : 'Vai junto com o recado', !M.canais.app),
