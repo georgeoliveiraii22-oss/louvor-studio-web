@@ -9,10 +9,16 @@
     { title: 'Ministro(a)', icon: 'Crown', fns: ['ministro'], hint: 'Quem vai conduzir o louvor.' },
     { title: 'Vozes', icon: 'Mic', fns: ['backing_vocal'], hint: 'Quem canta junto (backing vocal).' },
     { title: 'Músicos', icon: 'Guitar', fns: ['violao', 'guitarra', 'baixo', 'bateria', 'teclado', 'percussao', 'sopro', 'cordas'], hint: 'Quem toca. Pule os instrumentos que não vão ter.' },
-    { title: 'Técnica', icon: 'SlidersVertical', fns: ['tecnico_som', 'projecao'], hint: 'Som e projeção. Se a banda não usa, pule.' },
+    { title: 'Técnica e mídia', icon: 'SlidersVertical', fns: ['tecnico_som', 'projecao'], hint: 'Som, projeção, live e o que mais a banda usa. Pule o que não vai ter.' },
     { title: 'Revisar', icon: 'Check', fns: [], hint: 'Confira tudo e publique. Cada pessoa recebe o pedido para confirmar.' }
   ];
   var REVIEW = 6;
+  // Músicos e Técnica e mídia seguem as funções da banda (0065): as novas e as criadas pelo líder entram sozinhas.
+  function refreshSteps() {
+    var vis = L.fnAll().filter(function (f) { return !f.hidden; });
+    STEPS[4].fns = vis.filter(function (f) { return f.group === 'louvor' && ['ministro', 'backing_vocal'].indexOf(f.id) < 0; }).map(function (f) { return f.id; });
+    STEPS[5].fns = vis.filter(function (f) { return f.group !== 'louvor'; }).map(function (f) { return f.id; });
+  }
   var SEM_ABREV = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
   function suggested(d) {
@@ -46,6 +52,7 @@
     var d = W.d, existing = W.existing;
     function save() { L.store.set('rascunho.' + key, content(d) !== W.baseline ? d : null); }
     function redraw() { save(); L.render(); }
+    refreshSteps();
     var step = STEPS[d.step];
 
     var head = h('div', { class: 'wizhead' },
@@ -255,9 +262,12 @@
           teams.map(function (t) { return U.toggle(t.name, false, 'UsersRound', function () { t.members.forEach(function (m) { addSlot(d, m.user_id, m.function); }); L.toast(t.name + ' adicionada. Confira em cada etapa.'); redraw(); }); })));
       }
     }
+    var ninguem = [];
     step.fns.forEach(function (fn) {
       var chosen = d.people.filter(function (p) { return p.f === fn; });
       var withFn = S.members.filter(function (m) { return m.functions.indexOf(fn) >= 0; });
+      // Etapa com várias funções: as que ninguém marcou viram um aviso só, no fim.
+      if (step.fns.length > 1 && !withFn.length && !chosen.length) { ninguem.push(L.fnLabel(fn).toLowerCase()); return; }
       // Só quem marcou esta função no perfil (quem já estava escolhido continua à vista, para poder tirar).
       var list = withFn.concat(S.members.filter(function (m) { return withFn.indexOf(m) < 0 && chosen.some(function (c) { return c.u === m.user_id; }); }));
       list.sort(function (a, b) {
@@ -280,9 +290,8 @@
           h('div', { class: 'small', style: { color: off || other ? 'var(--warn)' : 'var(--muted)' } }, sub)),
           h('span', { class: 'check' + (on ? ' on' : '') }, on ? ic('Check', 16) : null));
       })));
-      if (false) {
-      }
     });
+    if (ninguem.length) body.appendChild(U.body('Ninguém da banda marcou no perfil: ' + ninguem.join(', ') + '. Cada um marca em Eu › Meu perfil; o líder também marca em Banda › Pessoas.', 'var(--muted)', 12));
   }
   function addSlot(d, u, f) { if (!d.people.some(function (p) { return p.u === u && p.f === f; })) d.people.push({ u: u, f: f }); }
 

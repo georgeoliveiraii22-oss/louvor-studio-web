@@ -51,7 +51,7 @@
       if (!E.month) E.month = L.today().slice(0, 7);
       if (!E.day) E.day = L.today();
       // quem não pode: filtro por função (só as funções que alguém da banda tem)
-      var fns = L.FUNCTIONS.filter(function (f) { return S.members.some(function (m) { return m.functions.indexOf(f[0]) >= 0 || (f[0] === 'backing_vocal' && m.functions.indexOf('vocal') >= 0); }); });
+      var fns = L.fnPairs().filter(function (f) { return S.members.some(function (m) { return m.functions.indexOf(f[0]) >= 0 || (f[0] === 'backing_vocal' && m.functions.indexOf('vocal') >= 0); }); });
       if (E.fnOff && !fns.some(function (f) { return f[0] === E.fnOff; })) E.fnOff = null;
       if (fns.length > 1) root.appendChild(h('div', { class: 'hscroll' }, h('span', { class: 'muted small', style: { alignSelf: 'center', flex: 'none' } }, 'Quem não pode:'),
         [U.toggle('Todos', !E.fnOff, null, function () { E.fnOff = null; L.render(); })].concat(fns.map(function (f) {
@@ -226,6 +226,10 @@
         ic('MapPin', 18, 'muted'), h('span', { class: 'grow', style: { fontSize: '15px' } }, s.location), h('span', { class: 'accent', style: { fontSize: '12px' } }, 'mapa')) : null,
       s.notes ? U.body(s.notes) : null,
       U.btn2('Adicionar à agenda do celular', 'CalendarCheck', function () { addToCalendar(s); }, { full: true })));
+
+    // Paleta de cores (0065): a roupa combinada da equipe
+    var pal = L.paleta ? L.paleta.panel(s, can) : null;
+    if (pal) root.appendChild(pal);
 
     // Minha resposta
     if (mine.length) {
@@ -442,7 +446,7 @@
         return sb.from('service_members').insert(ms.map(function (x) { return { service_id: s.id, user_id: x.uid, function: x.fn }; }));
       });
     }
-    var ordem = L.FUNCTIONS.slice();
+    var ordem = L.fnPairs();
     if (preset) ordem.sort(function (a, b) { return (b[0] === preset) - (a[0] === preset); });
     var semNinguem = [];
     var dlg = L.dialog({

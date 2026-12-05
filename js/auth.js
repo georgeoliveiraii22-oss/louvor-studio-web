@@ -170,7 +170,7 @@
         });
       }, { full: true }));
     return h('div', { class: 'screen narrow' },
-      fromChooser ? U.topRow(inviteFirst ? 'Entrar numa banda' : 'Nova banda', null, null, function () { A.obMode = null; L.render(); })
+      fromChooser ? U.topRow(inviteFirst ? 'Entrar numa banda' : 'Nova banda', null, null, function () { A.obMode = null; if (A.obScreen) { A.obScreen = false; L.back(); } else L.render(); })
         : U.title('Comece pela sua banda', 'Crie a banda (você será o líder) ou entre numa que já existe com o código de convite.'),
       inviteFirst ? [joinP, createP] : [createP, joinP],
       fromChooser ? null : U.btn2('Sair da conta', 'LogOut', function () { A.signOut(); }));
@@ -180,8 +180,12 @@
   A.enterBand = async function (id) {
     if (typeof id === 'string' && id) L.store.set('banda', id.replace(/"/g, ''));
     S.choosingBand = false; A.obMode = null;
+    if (A.obScreen) { A.obScreen = false; A.obState = null; S.stack = [{ name: 'main' }]; S.tab = 'inicio'; }
     await D.refresh(); L.render();
   };
+
+  // De dentro do app (Eu › Minhas bandas): a mesma tela, sem sair da banda atual.
+  L.screen('novabanda', function (r) { A.obMode = r.mode === 'convite' ? 'convite' : 'criar'; A.obScreen = true; return A.onboarding(); });
 
   // ------------------------------------------------------------------ Escolha a banda (logo depois de entrar na conta)
   A.bandChooser = function () {
@@ -223,13 +227,7 @@
     return h('div', { class: 'screen' },
       h('div', { style: { height: '16px' } }),
       U.title('O que você faz na banda?', 'Marque tudo o que você faz. Assim, quem monta as escalas já te encontra na função certa.'),
-      h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' } }, L.FUNCTIONS.map(function (f) {
-        var b = U.toggle(f[1], chosen.indexOf(f[0]) >= 0, L.fnIcon(f[0]), function () {
-          var i = chosen.indexOf(f[0]); if (i >= 0) chosen.splice(i, 1); else chosen.push(f[0]); L.render();
-        });
-        b.style.width = '100%';
-        return b;
-      })),
+      L.fnPicker(chosen, function (id) { var i = chosen.indexOf(id); if (i >= 0) chosen.splice(i, 1); else chosen.push(id); L.render(); }),
       U.btn('Pronto', 'Check', function () {
         L.run(async function () {
           L.must(await sb.from('memberships').update({ functions: chosen }).eq('org_id', S.current.org.id).eq('user_id', S.user.id));

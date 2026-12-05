@@ -25,16 +25,18 @@
     if (S.isAdmin) root.appendChild(U.panel('Administração', 'ShieldCheck',
       U.menuRow('ShieldCheck', 'Painel de administração', 'Todas as bandas do Louvor Studio: planos, pessoas e espaço.', function () { location.href = 'admin/'; })));
 
-    if (S.memberships.length > 1) {
-      root.appendChild(U.panel('Minhas bandas', 'Users', h('div', { class: 'row wrap' }, S.memberships.map(function (b) {
+    // Minhas bandas: trocar e, sem sair da banda atual, criar outra ou entrar com código (05/12/2026).
+    root.appendChild(U.panel('Minhas bandas', 'Users',
+      S.memberships.length > 1 ? h('div', { class: 'row wrap' }, S.memberships.map(function (b) {
         var twin = S.memberships.some(function (o) { return o !== b && o.org.name === b.org.name; });
         return U.toggle(b.org.name + (twin && b.people ? ' · ' + L.plural(b.people, 'pessoa', 'pessoas') : ''), b.org.id === S.current.org.id, b.role === 'leader' ? 'Crown' : null, function () {
           if (b.org.id === S.current.org.id) return;
           S.current = b; L.store.set('banda', b.org.id);
           L.run(async function () { await D.loadOrg(); L.render(); });
         });
-      }))));
-    }
+      })) : null,
+      U.menuRow('Plus', 'Criar nova banda', 'Você vira líder dela. A banda atual continua igual.', function () { L.go({ name: 'novabanda', mode: 'criar' }); }),
+      U.menuRow('UserPlus', 'Entrar com código de convite', 'Para entrar em outra banda.', function () { L.go({ name: 'novabanda', mode: 'convite' }); })));
 
     if (L.perm.extra() || S.viewAsMember) {
       root.appendChild(U.panel('Ver como membro', 'Eye',
@@ -251,13 +253,7 @@
           ic('ChevronDown', 18, 'muted')))));
     root.appendChild(U.panel('Funções na banda', 'Music2',
       U.body('Marque o que você faz. Aparece para a banda toda.', 'var(--muted)', 12),
-      h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' } }, L.FUNCTIONS.map(function (f) {
-        var b = U.toggle(f[1], P.functions.indexOf(f[0]) >= 0, L.fnIcon(f[0]), function () {
-          var i = P.functions.indexOf(f[0]); if (i >= 0) P.functions.splice(i, 1); else P.functions.push(f[0]); L.render();
-        });
-        b.style.width = '100%';
-        return b;
-      }))));
+      L.fnPicker(P.functions, function (id) { var i = P.functions.indexOf(id); if (i >= 0) P.functions.splice(i, 1); else P.functions.push(id); L.render(); })));
     root.appendChild(U.btn(P.busy ? 'Salvando…' : 'Salvar perfil', 'Check', function () {
       if (!P.name.trim()) { L.toast('Escreva o seu nome.'); return; }
       var day = P.bday ? Number(P.bday) : null, month = P.bmonth || null;

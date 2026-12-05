@@ -65,18 +65,74 @@
   var ic = L.ic;
 
   // ------------------------------------------------------------------ Textos e datas
-  L.FUNCTIONS = [
-    ['ministro', 'Ministro(a) de louvor'], ['backing_vocal', 'Backing vocal'], ['violao', 'Violão'],
-    ['guitarra', 'Guitarra'], ['baixo', 'Baixo'], ['bateria', 'Bateria'], ['teclado', 'Teclado'], ['percussao', 'Percussão'],
-    ['sopro', 'Sopro'], ['cordas', 'Cordas'], ['tecnico_som', 'Técnico(a) de som'], ['projecao', 'Projeção/mídia']
+  // Funções (migração 0065). Padrão: iguais em private.funcoes_padrao(), Android Functions.kt e iPhone Functions.swift.
+  // A banda pode esconder as padrão e criar as suas (S.orgFunctions = linhas de org_functions).
+  L.FN_GROUPS = [['louvor', 'Louvor'], ['tecnica', 'Técnica'], ['midia', 'Mídia'], ['organizacao', 'Organização']];
+  L.FN_BUILTIN = [
+    ['ministro', 'Ministro(a) de louvor', 'Crown', 'louvor'], ['backing_vocal', 'Backing vocal', 'UsersRound', 'louvor'],
+    ['violao', 'Violão', 'Guitar', 'louvor'], ['guitarra', 'Guitarra', 'Guitar', 'louvor'], ['baixo', 'Baixo', 'Guitar', 'louvor'],
+    ['bateria', 'Bateria', 'Drum', 'louvor'], ['teclado', 'Teclado', 'Piano', 'louvor'], ['percussao', 'Percussão', 'Drum', 'louvor'],
+    ['sopro', 'Sopro', 'Music2', 'louvor'], ['cordas', 'Cordas', 'Music4', 'louvor'],
+    ['diretor_musical', 'Diretor(a) musical', 'ListMusic', 'louvor'], ['playback', 'Playback / multitrack', 'AudioLines', 'louvor'],
+    ['coral', 'Coral / regente', 'Users', 'louvor'], ['danca', 'Dança', 'PersonStanding', 'louvor'], ['libras', 'Intérprete de Libras', 'Hand', 'louvor'],
+    ['tecnico_som', 'Técnico(a) de som', 'SlidersVertical', 'tecnica'], ['monitor', 'Técnico(a) de monitor', 'Headphones', 'tecnica'],
+    ['mix_live', 'Mix da live', 'SlidersHorizontal', 'tecnica'], ['iluminacao', 'Iluminação', 'Lightbulb', 'tecnica'],
+    ['palco', 'Montagem de palco', 'Wrench', 'tecnica'],
+    ['projecao', 'Projeção', 'Projector', 'midia'], ['transmissao', 'Transmissão ao vivo', 'Radio', 'midia'],
+    ['corte_cameras', 'Corte de câmeras', 'Clapperboard', 'midia'], ['camera', 'Câmera', 'Video', 'midia'],
+    ['fotografia', 'Fotografia', 'Camera', 'midia'], ['redes_sociais', 'Redes sociais', 'Share2', 'midia'],
+    ['edicao_video', 'Edição de vídeo', 'Film', 'midia'], ['design', 'Design / artes', 'Palette', 'midia'],
+    ['coordenador', 'Coordenador(a) do culto', 'ClipboardList', 'organizacao'], ['intercessao', 'Intercessão', 'HandHeart', 'organizacao']
   ];
-  // "vocal" saiu da lista (era o mesmo que backing vocal); quem ainda tem aparece como backing vocal.
-  L.fnLabel = function (id) { if (id === 'vocal') return 'Backing vocal'; var f = L.FUNCTIONS.find(function (x) { return x[0] === id; }); return f ? f[1] : id; };
-  L.fnIcon = function (id) {
-    return ({ ministro: 'Crown', vocal: 'Mic', backing_vocal: 'UsersRound', violao: 'Guitar', guitarra: 'Guitar', baixo: 'Guitar',
-      bateria: 'Drum', percussao: 'Drum', teclado: 'Piano', sopro: 'Music2', cordas: 'Music4', tecnico_som: 'SlidersVertical', projecao: 'Monitor' })[id] || 'Music2';
+  // Ícones que o líder escolhe para uma função criada (todos existem no Lucide 0.460).
+  L.FN_ICONS = ['Music', 'Music2', 'Music4', 'Mic', 'MicVocal', 'Guitar', 'Piano', 'Drum', 'AudioLines', 'ListMusic',
+    'Headphones', 'SlidersVertical', 'SlidersHorizontal', 'Speaker', 'Cable', 'Lightbulb', 'Sparkles', 'Wrench', 'Laptop',
+    'Radio', 'Video', 'Camera', 'Clapperboard', 'Film', 'MonitorPlay', 'Projector', 'Tv', 'Presentation', 'Image', 'Aperture',
+    'Smartphone', 'Share2', 'Palette', 'PenTool', 'Megaphone', 'Users', 'UsersRound', 'Hand', 'HandHeart', 'PersonStanding',
+    'Crown', 'ClipboardList', 'BookOpen', 'Church', 'Heart', 'Star', 'Baby', 'Coffee', 'Gift', 'Boxes'];
+  /** Todas as funções da banda atual (padrão + criadas), com hidden. Ordem: grupo, posição, lista padrão. */
+  L.fnAll = function () {
+    var rows = (L.S && L.S.orgFunctions) || [], by = {};
+    rows.forEach(function (r) { by[r.key] = r; });
+    var out = L.FN_BUILTIN.map(function (b, i) {
+      var r = by[b[0]];
+      return { id: b[0], name: b[1], icon: b[2], group: b[3], custom: false, hidden: !!(r && r.hidden), pos: r && r.position != null ? r.position : i };
+    });
+    rows.forEach(function (r) {
+      if (/^c_/.test(r.key)) out.push({ id: r.key, name: r.name || 'Função', icon: r.icon || 'Music2', group: r.grupo || 'louvor', custom: true, hidden: !!r.hidden, pos: r.position != null ? r.position : 1000 });
+    });
+    var gi = function (g) { var i = L.FN_GROUPS.findIndex(function (x) { return x[0] === g; }); return i < 0 ? 9 : i; };
+    return out.sort(function (a, b) { return gi(a.group) - gi(b.group) || a.pos - b.pos || a.name.localeCompare(b.name); });
   };
-  L.fnOrder = function (id) { var i = L.FUNCTIONS.findIndex(function (x) { return x[0] === id; }); return i < 0 ? 99 : i; };
+  /** Só as que a banda usa, mais as que a pessoa (ou lista) já tem marcadas. Formato [id, nome]. */
+  L.fnPairs = function (keep) {
+    keep = keep || [];
+    return L.fnAll().filter(function (f) { return !f.hidden || keep.indexOf(f.id) >= 0; }).map(function (f) { return [f.id, f.name]; });
+  };
+  L.FUNCTIONS = L.FN_BUILTIN.map(function (b) { return [b[0], b[1]]; });   // só as padrão (CRM e textos antigos)
+  function fnFind(id) { return L.fnAll().find(function (x) { return x.id === id; }); }
+  // "vocal" saiu da lista (era o mesmo que backing vocal); quem ainda tem aparece como backing vocal.
+  L.fnLabel = function (id) { if (id === 'vocal') return 'Backing vocal'; var f = fnFind(id); return f ? f.name : (/^c_/.test(id) ? 'Função' : id); };
+  L.fnIcon = function (id) { if (id === 'vocal') return 'Mic'; var f = fnFind(id); return f ? f.icon : 'Music2'; };
+  L.fnGroup = function (id) { if (id === 'vocal') return 'louvor'; var f = fnFind(id); return f ? f.group : 'louvor'; };
+  L.fnOrder = function (id) { var i = L.fnAll().findIndex(function (x) { return x.id === id; }); return i < 0 ? 999 : i; };
+  /** Grade de funções agrupada, para marcar várias (Eu, ficha da pessoa, primeiro acesso). */
+  L.fnPicker = function (chosen, onToggle) {
+    var all = L.fnAll().filter(function (f) { return !f.hidden || chosen.indexOf(f.id) >= 0; });
+    var out = [];
+    L.FN_GROUPS.forEach(function (g) {
+      var fs = all.filter(function (f) { return f.group === g[0]; });
+      if (!fs.length) return;
+      out.push(L.h('div', { class: 'muted small semi', style: { margin: '10px 0 6px' } }, g[1]));
+      out.push(L.h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px' } }, fs.map(function (f) {
+        var b = L.ui.toggle(f.name, chosen.indexOf(f.id) >= 0, f.icon, function () { onToggle(f.id); });
+        // Nome comprido quebra a linha dentro do botão (não passa da borda da janela).
+        Object.assign(b.style, { width: '100%', minWidth: '0', whiteSpace: 'normal', textAlign: 'left', lineHeight: '1.2', height: 'auto', minHeight: '44px', justifyContent: 'flex-start', borderRadius: '14px' });
+        return b;
+      })));
+    });
+    return out;
+  };
   L.VOICES = [['', 'Não informado'], ['soprano', 'Soprano'], ['mezzo', 'Mezzo-soprano'], ['contralto', 'Contralto'], ['tenor', 'Tenor'], ['baritono', 'Barítono'], ['baixo', 'Baixo']];
   L.KINDS = [['culto', 'Culto'], ['ensaio', 'Ensaio'], ['evento', 'Evento']];
   L.kindLabel = function (k) { var f = L.KINDS.find(function (x) { return x[0] === k; }); return f ? f[1] : 'Culto'; };
@@ -353,11 +409,17 @@
     var o = {};
     function build() {
       var close = function () { closeOverlay(o); };
+      // Redesenhar (rebuild) não leva a lista de volta ao topo.
+      var old = scrim.querySelector('.db'), oldBox = scrim.querySelector('.dialog');
+      var st = old ? old.scrollTop : 0, stBox = oldBox ? oldBox.scrollTop : 0;
+      var db = opts.body ? h('div', { class: 'db' }, opts.body(close)) : null;
       var box = h('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', onclick: function (e) { e.stopPropagation(); } },
         opts.title ? (typeof opts.title === 'string' ? h('div', { class: 'dt' }, opts.title) : opts.title) : null,
-        opts.body ? h('div', { class: 'db' }, opts.body(close)) : null,
+        db,
         opts.actions ? h('div', { class: 'da' }, opts.actions(close)) : null);
       scrim.replaceChildren(box);
+      if (db && st) db.scrollTop = st;
+      if (stBox) box.scrollTop = stBox;
     }
     o.close = function () { scrim.remove(); if (opts.onClose) opts.onClose(); };
     o.refresh = function () { if (opts.live) build(); };

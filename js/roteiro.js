@@ -473,6 +473,8 @@
   Rt.shareText = function (s) {
     var out = ['*' + s.title + '*', L.cap(L.fullDate(s.starts_on)) + (L.timeRange(s) ? ' · ' + L.timeRange(s) : '')];
     if (s.location) out.push('Local: ' + s.location);
+    var pal = L.paleta ? L.paleta.of(s) : [];
+    if (pal.length) out.push('Paleta de cores: ' + pal.map(function (c) { return c.nome; }).join(', '));
     var plan = Rt.plan(L.musicOn() ? s.songIds : [], S.items[s.id] || []);
     var hasItems = plan.some(function (x) { return !x.project_id; });
     if (plan.length) {

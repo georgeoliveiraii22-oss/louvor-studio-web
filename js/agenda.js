@@ -106,7 +106,7 @@
               h('div', { class: 'muted small' }, Object.keys(st.needs).filter(function (k) { return st.needs[k] > 0; }).map(function (k) { return st.needs[k] + ' ' + L.fnLabel(k).toLowerCase(); }).join(', ')
                 || 'Para a escala automática. Sem marcar: a equipe fixa ou 1 por função')),
             ic(st.showNeeds ? 'ChevronDown' : 'ChevronRight', 18, 'muted')),
-          st.showNeeds ? L.FUNCTIONS.map(function (f) {
+          st.showNeeds ? L.fnPairs(Object.keys(st.needs)).map(function (f) {
             return h('div', { class: 'row', style: { gap: '8px' } }, ic(L.fnIcon(f[0]), 16, 'muted'), h('span', { class: 'grow ell', style: { fontSize: '13px' } }, f[1]),
               L.auto.stepper(st.needs[f[0]] || 0, 0, 6, null, function (v) { if (v) st.needs[f[0]] = v; else delete st.needs[f[0]]; dlg.rebuild(); }));
           }) : null,
@@ -199,37 +199,46 @@
   });
 
   /** Escolhe a função e depois as pessoas (pode marcar várias) para entrar na equipe. */
+  // Equipe fixa: uma janela só com todas as funções; tocar na pessoa põe ou tira, sem fechar (pedido de 05/12/2026).
   function teamAdd(teamId, fn) {
+    var busy = false;
     var dlg = L.dialog({
-      title: (function () { var t = S.teams.find(function (x) { return x.id === teamId; }); return (t ? t.name : 'Equipe') + ': ' + (fn ? L.fnLabel(fn) : 'qual função?'); })(),
-      body: function (close) {
+      live: true,
+      title: (function () { var t = S.teams.find(function (x) { return x.id === teamId; }); return (t ? t.name : 'Equipe') + ': quem vai em cada função'; })(),
+      body: function () {
         var t = S.teams.find(function (x) { return x.id === teamId; });
         if (!t) return null;
-        if (!fn) return h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' } }, L.FUNCTIONS.map(function (f) {
-          var b = U.toggle(f[1], false, L.fnIcon(f[0]), function () { close(); setTimeout(function () { teamAdd(teamId, f[0]); }, 150); });
-          b.style.width = '100%';
-          return b;
-        }));
-        // Só quem marcou essa função (quem já está na equipe nela continua à vista, para poder tirar).
-        var pick = S.members.filter(function (m) { return m.functions.indexOf(fn) >= 0 || t.members.some(function (x) { return x.user_id === m.user_id && x.function === fn; }); })
-          .sort(function (a, b) { return a.name.localeCompare(b.name); });
-        if (!pick.length) return U.body('Ninguém da banda marcou ' + L.fnLabel(fn).toLowerCase() + ' no perfil. Cada um marca em Eu › Meu perfil; o líder também pode marcar em Banda › Pessoas.', 'var(--muted)', 13);
-        return pick.map(function (m) {
-          var on = t.members.some(function (x) { return x.user_id === m.user_id && x.function === fn; });
-          return h('div', { class: 'row', style: { minHeight: '52px', gap: '10px', cursor: 'pointer' }, onclick: function () {
-            L.run(async function () {
-              L.must(on ? await sb.from('team_members').delete().eq('team_id', teamId).eq('user_id', m.user_id).eq('function', fn)
-                : await sb.from('team_members').insert({ team_id: teamId, user_id: m.user_id, function: fn }));
-              await reloadTeams(); dlg.rebuild(); L.render();
-            });
-          } }, U.avatar(m, 34), h('div', { class: 'grow' }, h('div', { class: 'hi semi' }, m.name), h('div', { class: 'muted small ell' }, m.functions.map(L.fnLabel).join(', ') || 'sem função marcada')),
-            h('span', { style: { color: on ? 'var(--ok)' : 'var(--muted)' } }, ic(on ? 'CircleCheckBig' : 'Plus', 20)));
+        var fns = L.fnPairs(t.members.map(function (x) { return x.function; }));
+        if (fn) fns.sort(function (a, b) { return (b[0] === fn) - (a[0] === fn); });
+        var out = [U.body('Toque nas pessoas para pôr ou tirar da equipe. Dá para marcar várias funções sem fechar.', 'var(--muted)', 12)], ninguem = [];
+        fns.forEach(function (f) {
+          var id = f[0];
+          // Só quem marcou essa função (quem já está na equipe nela continua à vista, para poder tirar).
+          var pick = S.members.filter(function (m) { return m.functions.indexOf(id) >= 0 || t.members.some(function (x) { return x.user_id === m.user_id && x.function === id; }); })
+            .sort(function (a, b) { return a.name.localeCompare(b.name); });
+          if (!pick.length) { ninguem.push(f[1].toLowerCase()); return; }
+          var n = t.members.filter(function (x) { return x.function === id; }).length;
+          out.push(h('div', { class: 'row', style: { gap: '6px', marginTop: '12px' } }, ic(L.fnIcon(id), 14, 'muted'), U.label(f[1]), n ? h('span', { class: 'accent small' }, String(n)) : null));
+          pick.forEach(function (m) {
+            var on = t.members.some(function (x) { return x.user_id === m.user_id && x.function === id; });
+            out.push(h('div', { class: 'row', role: 'checkbox', 'aria-checked': String(on), style: { minHeight: '48px', gap: '10px', cursor: 'pointer' }, onclick: function () {
+              if (busy) return;
+              busy = true;
+              L.run(async function () {
+                try {
+                  L.must(on ? await sb.from('team_members').delete().eq('team_id', teamId).eq('user_id', m.user_id).eq('function', id)
+                    : await sb.from('team_members').insert({ team_id: teamId, user_id: m.user_id, function: id }));
+                  await reloadTeams(); dlg.rebuild(); L.render();
+                } finally { busy = false; }
+              });
+            } }, U.avatar(m, 32), h('div', { class: 'grow hi semi' }, m.name),
+              h('span', { style: { color: on ? 'var(--ok)' : 'var(--muted)' } }, ic(on ? 'CircleCheckBig' : 'Plus', 20))));
+          });
         });
+        if (ninguem.length) out.push(U.body('Ninguém marcou no perfil: ' + ninguem.join(', ') + '. Cada um marca em Eu › Meu perfil; o líder também marca em Banda › Pessoas.', 'var(--muted)', 12));
+        return out;
       },
-      actions: function (close) {
-        return [fn ? h('button', { class: 'textbtn muted', onclick: function () { close(); setTimeout(function () { teamAdd(teamId, null); }, 150); } }, 'Outra função') : null,
-          h('button', { class: 'textbtn', onclick: close }, 'Pronto')];
-      }
+      actions: function (close) { return [h('button', { class: 'textbtn', style: { fontWeight: 600 }, onclick: close }, 'Pronto')]; }
     });
   }
 

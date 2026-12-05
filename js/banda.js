@@ -5,6 +5,13 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.42.0', [
+      'Funções do ministério: muitas funções novas (live, mix da live, projeção, câmera, iluminação, Libras, dança…) em grupos, e o líder cria as funções da banda com nome e ícone (Banda › Funções do ministério).',
+      'O líder marca as funções de cada pessoa na ficha dela, várias de uma vez, sem a janela fechar. Nas equipes fixas, uma janela só para todas as funções.',
+      'Paleta de cores na escala: combine a roupa da equipe (ex.: bege e preto), com cores prontas ou a sua, escolhida no seletor.',
+      'Aniversários: o Início pede a sua data, e a banda recebe um aviso no dia para dar os parabéns.',
+      'Criar outra banda ou entrar com código sem sair da sua: Eu › Minhas bandas.'
+    ]],
     ['1.41.9', [
       'Página de entrada: perguntas sobre a Biblioteca de multitracks e sobre tocar ao vivo com o LS Live.'
     ]],
@@ -349,7 +356,7 @@
     // Convidar: primeiro, à vista (antes ficava no fim da lista e ninguém achava)
     root.appendChild(U.panel('Convidar pessoas', 'UserPlus', L.inviteContent()));
 
-    if (L.perm.leader()) root.appendChild(U.body('Toque numa pessoa para mudar as permissões ou remover da banda.', 'var(--muted)', 12));
+    if (L.perm.leader()) root.appendChild(U.body('Toque numa pessoa para marcar as funções dela, mudar as permissões ou remover da banda.', 'var(--muted)', 12));
     root.appendChild(h('div', { class: 'list' }, S.members.map(function (mb) {
       return h('div', { class: 'li', onclick: function () { memberSheet(mb); } }, U.avatar(mb, 42),
         h('div', { class: 'grow' }, h('div', { class: 'hi semi' }, mb.name + (mb.user_id === L.uid() ? ' (você)' : '')),
@@ -357,6 +364,7 @@
         mb.role === 'leader' ? U.chip('Líder', 'accent', 'Crown') : mb.can_schedule ? U.chip('Escalas', 'ok', 'CalendarDays') : mb.can_manage_songs ? U.chip('Músicas', 'ok', 'Library') : null);
     })));
 
+    root.appendChild(U.menuRow('Tags', 'Funções do ministério', L.perm.leader() ? 'Crie funções (live, projeção, mix…) e escolha as que a banda usa' : 'As funções que a banda usa', function () { L.go({ name: 'funcoes' }); }));
     if (m.role === 'leader') root.appendChild(L.igreja.panel());
     if (m.role === 'leader') root.appendChild(L.roteiro.musicPanel());
 
@@ -494,14 +502,31 @@
         await D.refresh(); L.toast(ok); L.render();
       });
     }
-    L.dialog({
+    // Funções: o líder ou a própria pessoa marcam várias de uma vez; cada toque salva sem fechar a janela.
+    var podeFuncoes = isMe || L.perm.leader(), salvando = Promise.resolve();
+    function toggleFn(id) {
+      var antes = mb.functions.slice();
+      var i = mb.functions.indexOf(id); if (i >= 0) mb.functions.splice(i, 1); else mb.functions.push(id);
+      var agora = mb.functions.slice();
+      dlg.rebuild(); L.render();
+      salvando = salvando.then(async function () {
+        var r = await sb.from('memberships').update({ functions: agora }).eq('org_id', S.current.org.id).eq('user_id', mb.user_id);
+        if (r.error) { mb.functions.splice(0, mb.functions.length); antes.forEach(function (x) { mb.functions.push(x); }); dlg.rebuild(); L.render(); L.toast('Não deu para salvar a função. Confira a internet e tente de novo.'); }
+        else if (isMe && S.current) S.current.functions = agora.slice();
+      });
+    }
+    var dlg = L.dialog({
+      live: true,
       title: h('div', { class: 'row', style: { gap: '12px' } }, U.avatar(mb, 48), h('div', null, h('div', { class: 'hi bold', style: { fontSize: '18px' } }, mb.name), h('div', { class: 'muted small' }, mb.role === 'leader' ? 'Líder' : 'Integrante'))),
       body: function (close) {
         var voice = L.VOICES.find(function (v) { return v[0] && v[0] === mb.voice_type; });
         var next = L.upcoming().filter(function (s) { return s.people.some(function (p) { return p.user_id === mb.user_id; }); }).slice(0, 3);
         return [
-          mb.functions.length ? h('div', { class: 'row', style: { gap: '10px' } }, mb.functions.slice(0, 6).map(function (f) { return h('span', { class: 'accent', title: L.fnLabel(f) }, ic(L.fnIcon(f), 18)); })) : null,
-          U.body(mb.functions.map(L.fnLabel).join(', ') || 'Ainda não marcou o que faz na banda.', null, 13),
+          podeFuncoes ? [U.label(isMe ? 'Suas funções' : 'Funções de ' + mb.name.split(' ')[0]),
+            U.body('Toque para marcar ou desmarcar. Dá para marcar várias.', 'var(--muted)', 12),
+            L.fnPicker(mb.functions, toggleFn)] : [
+            mb.functions.length ? h('div', { class: 'row', style: { gap: '10px' } }, mb.functions.slice(0, 6).map(function (f) { return h('span', { class: 'accent', title: L.fnLabel(f) }, ic(L.fnIcon(f), 18)); })) : null,
+            U.body(mb.functions.map(L.fnLabel).join(', ') || 'Ainda não marcou o que faz na banda.', null, 13)],
           voice ? U.keyValue('Voz', voice[1]) : null,
           mb.bio ? U.body(mb.bio, 'var(--muted)', 13) : null,
           next.length ? [U.label('Próximas escalas'), next.map(function (s) { return h('div', { style: { fontSize: '13px' } }, s.title + ' · ' + L.serviceWhen(s.starts_on)); })] : null,

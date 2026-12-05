@@ -96,8 +96,10 @@
       sb.from('announcements').select('*').eq('org_id', org).order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(50),
       sb.from('teams').select('*,team_members(user_id,function)').eq('org_id', org).order('name'),
       sb.from('service_templates').select('*').eq('org_id', org).order('weekday').order('start_time'),
-      sb.rpc('org_storage_used', { _org: org })
+      sb.rpc('org_storage_used', { _org: org }),
+      sb.from('org_functions').select('*').eq('org_id', org)
     ]);
+    S.orgFunctions = soft(more[8]);   // sem a migração 0065: vazio (só as padrão)
     S.tracksIdx = {};
     soft(more[0]).forEach(function (t) { (S.tracksIdx[t.project_id] = S.tracksIdx[t.project_id] || []).push(t.id); });
     S.myParts = {};
