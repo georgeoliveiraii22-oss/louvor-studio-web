@@ -5,6 +5,10 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.42.1', [
+      'Funções: tocar numa função só marca. Para valer (e avisar a pessoa), toque em Salvar. Assim um toque sem querer não muda nada.',
+      'Equipes fixas: marque as pessoas e toque em Salvar.',
+    ]],
     ['1.42.0', [
       'Funções do ministério: muitas funções novas (live, mix da live, projeção, câmera, iluminação, Libras, dança…) em grupos, e o líder cria as funções da banda com nome e ícone (Banda › Funções do ministério).',
       'O líder marca as funções de cada pessoa na ficha dela, várias de uma vez, sem a janela fechar. Nas equipes fixas, uma janela só para todas as funções.',
@@ -502,17 +506,26 @@
         await D.refresh(); L.toast(ok); L.render();
       });
     }
-    // Funções: o líder ou a própria pessoa marcam várias de uma vez; cada toque salva sem fechar a janela.
-    var podeFuncoes = isMe || L.perm.leader(), salvando = Promise.resolve();
+    // Funções: o líder ou a própria pessoa marcam várias de uma vez, sem a janela fechar. Nada é gravado até tocar
+    // em Salvar (pedido de 05/12/2026: um toque por engano não pode já mudar a função da pessoa).
+    var podeFuncoes = isMe || L.perm.leader(), draft = mb.functions.slice(), salvando = false;
+    function mudou() { return draft.slice().sort().join(',') !== mb.functions.slice().sort().join(','); }
     function toggleFn(id) {
-      var antes = mb.functions.slice();
-      var i = mb.functions.indexOf(id); if (i >= 0) mb.functions.splice(i, 1); else mb.functions.push(id);
-      var agora = mb.functions.slice();
-      dlg.rebuild(); L.render();
-      salvando = salvando.then(async function () {
-        var r = await sb.from('memberships').update({ functions: agora }).eq('org_id', S.current.org.id).eq('user_id', mb.user_id);
-        if (r.error) { mb.functions.splice(0, mb.functions.length); antes.forEach(function (x) { mb.functions.push(x); }); dlg.rebuild(); L.render(); L.toast('Não deu para salvar a função. Confira a internet e tente de novo.'); }
-        else if (isMe && S.current) S.current.functions = agora.slice();
+      var i = draft.indexOf(id); if (i >= 0) draft.splice(i, 1); else draft.push(id);
+      dlg.rebuild();
+    }
+    function salvarFuncoes() {
+      if (salvando || !mudou()) return;
+      salvando = true; dlg.rebuild();
+      var agora = draft.slice();
+      L.run(async function () {
+        try {
+          L.must(await sb.from('memberships').update({ functions: agora }).eq('org_id', S.current.org.id).eq('user_id', mb.user_id));
+          mb.functions.splice(0, mb.functions.length); agora.forEach(function (x) { mb.functions.push(x); });
+          if (isMe && S.current) S.current.functions = agora.slice();
+          L.toast(isMe ? 'Suas funções foram salvas.' : 'Funções de ' + mb.name.split(' ')[0] + ' salvas.');
+          L.render();
+        } finally { salvando = false; dlg.rebuild(); }
       });
     }
     var dlg = L.dialog({
@@ -523,8 +536,8 @@
         var next = L.upcoming().filter(function (s) { return s.people.some(function (p) { return p.user_id === mb.user_id; }); }).slice(0, 3);
         return [
           podeFuncoes ? [U.label(isMe ? 'Suas funções' : 'Funções de ' + mb.name.split(' ')[0]),
-            U.body('Toque para marcar ou desmarcar. Dá para marcar várias.', 'var(--muted)', 12),
-            L.fnPicker(mb.functions, toggleFn)] : [
+            U.body('Marque ou desmarque e toque em Salvar. Dá para marcar várias.', 'var(--muted)', 12),
+            L.fnPicker(draft, toggleFn)] : [
             mb.functions.length ? h('div', { class: 'row', style: { gap: '10px' } }, mb.functions.slice(0, 6).map(function (f) { return h('span', { class: 'accent', title: L.fnLabel(f) }, ic(L.fnIcon(f), 18)); })) : null,
             U.body(mb.functions.map(L.fnLabel).join(', ') || 'Ainda não marcou o que faz na banda.', null, 13)],
           voice ? U.keyValue('Voz', voice[1]) : null,
@@ -540,7 +553,13 @@
             U.btn2('Remover da banda', 'UserMinus', function () { close(); setTimeout(function () { removeMember(mb); }, 60); }, { full: true, danger: true })] : null
         ];
       },
-      actions: function (close) { return [h('button', { class: 'textbtn muted', onclick: close }, 'Fechar')]; }
+      // Com função marcada e ainda não salva, o rodapé (sempre à vista) mostra Desfazer e Salvar funções.
+      actions: function (close) {
+        if (podeFuncoes && (mudou() || salvando)) return [
+          h('button', { class: 'textbtn muted', disabled: salvando, onclick: function () { draft = mb.functions.slice(); dlg.rebuild(); } }, 'Desfazer'),
+          h('button', { class: 'textbtn', style: { fontWeight: 600 }, disabled: salvando, onclick: salvarFuncoes }, salvando ? 'Salvando…' : 'Salvar funções')];
+        return [h('button', { class: 'textbtn muted', onclick: close }, 'Fechar')];
+      }
     });
   }
 

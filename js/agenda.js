@@ -199,46 +199,63 @@
   });
 
   /** Escolhe a função e depois as pessoas (pode marcar várias) para entrar na equipe. */
-  // Equipe fixa: uma janela só com todas as funções; tocar na pessoa põe ou tira, sem fechar (pedido de 05/12/2026).
+  // Equipe fixa: uma janela só com todas as funções. Tocar na pessoa só marca; nada muda até Salvar (pedidos de 05/12/2026).
   function teamAdd(teamId, fn) {
-    var busy = false;
+    var t0 = S.teams.find(function (x) { return x.id === teamId; });
+    if (!t0) return;
+    var orig = {}; t0.members.forEach(function (x) { orig[x.function + '|' + x.user_id] = true; });
+    var sel = Object.assign({}, orig), busy = false;
+    function diff() {
+      var add = [], del = [];
+      Object.keys(sel).forEach(function (k) { if (sel[k] && !orig[k]) add.push(k); });
+      Object.keys(orig).forEach(function (k) { if (!sel[k]) del.push(k); });
+      return { add: add, del: del };
+    }
+    function split(k) { var i = k.indexOf('|'); return { fn: k.slice(0, i), uid: k.slice(i + 1) }; }
     var dlg = L.dialog({
       live: true,
-      title: (function () { var t = S.teams.find(function (x) { return x.id === teamId; }); return (t ? t.name : 'Equipe') + ': quem vai em cada função'; })(),
+      title: t0.name + ': quem vai em cada função',
       body: function () {
-        var t = S.teams.find(function (x) { return x.id === teamId; });
-        if (!t) return null;
-        var fns = L.fnPairs(t.members.map(function (x) { return x.function; }));
+        var fns = L.fnPairs(t0.members.map(function (x) { return x.function; }));
         if (fn) fns.sort(function (a, b) { return (b[0] === fn) - (a[0] === fn); });
-        var out = [U.body('Toque nas pessoas para pôr ou tirar da equipe. Dá para marcar várias funções sem fechar.', 'var(--muted)', 12)], ninguem = [];
+        var out = [U.body('Marque as pessoas em cada função e toque em Salvar.', 'var(--muted)', 12)], ninguem = [];
         fns.forEach(function (f) {
           var id = f[0];
           // Só quem marcou essa função (quem já está na equipe nela continua à vista, para poder tirar).
-          var pick = S.members.filter(function (m) { return m.functions.indexOf(id) >= 0 || t.members.some(function (x) { return x.user_id === m.user_id && x.function === id; }); })
+          var pick = S.members.filter(function (m) { return m.functions.indexOf(id) >= 0 || orig[id + '|' + m.user_id]; })
             .sort(function (a, b) { return a.name.localeCompare(b.name); });
           if (!pick.length) { ninguem.push(f[1].toLowerCase()); return; }
-          var n = t.members.filter(function (x) { return x.function === id; }).length;
+          var n = pick.filter(function (m) { return sel[id + '|' + m.user_id]; }).length;
           out.push(h('div', { class: 'row', style: { gap: '6px', marginTop: '12px' } }, ic(L.fnIcon(id), 14, 'muted'), U.label(f[1]), n ? h('span', { class: 'accent small' }, String(n)) : null));
           pick.forEach(function (m) {
-            var on = t.members.some(function (x) { return x.user_id === m.user_id && x.function === id; });
+            var k = id + '|' + m.user_id, on = !!sel[k];
             out.push(h('div', { class: 'row', role: 'checkbox', 'aria-checked': String(on), style: { minHeight: '48px', gap: '10px', cursor: 'pointer' }, onclick: function () {
               if (busy) return;
-              busy = true;
-              L.run(async function () {
-                try {
-                  L.must(on ? await sb.from('team_members').delete().eq('team_id', teamId).eq('user_id', m.user_id).eq('function', id)
-                    : await sb.from('team_members').insert({ team_id: teamId, user_id: m.user_id, function: id }));
-                  await reloadTeams(); dlg.rebuild(); L.render();
-                } finally { busy = false; }
-              });
+              sel[k] = !sel[k]; dlg.rebuild();
             } }, U.avatar(m, 32), h('div', { class: 'grow hi semi' }, m.name),
-              h('span', { style: { color: on ? 'var(--ok)' : 'var(--muted)' } }, ic(on ? 'CircleCheckBig' : 'Plus', 20))));
+              h('span', { class: 'check' + (on ? ' on' : '') }, on ? ic('Check', 16) : null)));
           });
         });
         if (ninguem.length) out.push(U.body('Ninguém marcou no perfil: ' + ninguem.join(', ') + '. Cada um marca em Eu › Meu perfil; o líder também marca em Banda › Pessoas.', 'var(--muted)', 12));
         return out;
       },
-      actions: function (close) { return [h('button', { class: 'textbtn', style: { fontWeight: 600 }, onclick: close }, 'Pronto')]; }
+      actions: function (close) {
+        var d = diff(), n = d.add.length + d.del.length;
+        return [h('button', { class: 'textbtn muted', onclick: function () {
+            if (n) L.confirm('Sair sem salvar?', 'As mudanças na equipe não foram salvas.', 'Sair sem salvar', close); else close();
+          } }, n ? 'Cancelar' : 'Fechar'),
+          h('button', { class: 'textbtn', style: { fontWeight: 600 }, disabled: !n || busy, onclick: function () {
+            if (!n || busy) return;
+            busy = true; dlg.rebuild();
+            L.run(async function () {
+              try {
+                if (d.add.length) L.must(await sb.from('team_members').insert(d.add.map(function (k) { var x = split(k); return { team_id: teamId, user_id: x.uid, function: x.fn }; })));
+                for (var i = 0; i < d.del.length; i++) { var x = split(d.del[i]); L.must(await sb.from('team_members').delete().eq('team_id', teamId).eq('user_id', x.uid).eq('function', x.fn)); }
+                await reloadTeams(); close(); L.toast(t0.name + ' salva.'); L.render();
+              } finally { busy = false; }
+            });
+          } }, busy ? 'Salvando…' : n ? 'Salvar (' + n + ')' : 'Salvar')];
+      }
     });
   }
 
