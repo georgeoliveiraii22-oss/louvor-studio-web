@@ -114,6 +114,7 @@
           stat('Receita por mês', P.reais(receita), 'estimada, pelos planos marcados'),
           stat('Espaço usado', bytes(usado))),
         legacyBox(),
+        errosBox(),
         avisoBox(),
         pesquisaBox(),
         opiniaoBox(),
@@ -309,6 +310,116 @@
       lista();
     }
     paint(); alcance(); lista();
+    return box;
+  }
+
+  // ------------------------------------------------------------------ Falhas e travamentos (crash_reports, 0066)
+  // O app manda quando fecha sozinho (falha), quando trava (Android 0.49.1+) e alguns avisos (ex.: compra não
+  // confirmada). Relatórios com a mesma causa ficam num grupo só: quantas vezes, versões, celulares e a última.
+  var ER = { list: null, err: null, tipo: 'todos', plat: 'todas', dias: 30, aberto: {}, busy: false };
+  function errosBox() {
+    if (ER.box) return ER.box;
+    var box = ER.box = h('section', { class: 'adm-legacy adm-pesquisa adm-erros' });
+    function tipo(r) {
+      var t = r.report || '';
+      return /^Travamento/.test(t) ? 'travamento' : /^Aviso:/.test(t) ? 'aviso' : 'falha';
+    }
+    function plat(r) { return /^iOS/.test(r.android || '') ? 'iphone' : 'android'; }
+    // A causa: a primeira linha do nosso código na pilha (senão a primeira linha da pilha) + o erro.
+    function causa(r) {
+      var t = r.report || '', linhas = t.split('\n');
+      var tp = tipo(r);
+      if (tp === 'aviso') return linhas[0].replace(/^Aviso:\s*/, '');
+      var main = tp === 'travamento' ? (t.split(/\n"main"/)[1] || t) : t;
+      var nosso = (main.match(/at (br\.louvorstudio[^\n(]*)/) || main.match(/at ([^\n(]+)/) || [])[1];
+      var erro = tp === 'falha' ? ((linhas.find(function (l) { return /Exception|Error|Fatal|signal/i.test(l); }) || linhas[1] || '').trim()) : '';
+      return [nosso ? nosso.trim() : '', erro.replace(/^Thread:.*$/, '').slice(0, 160)].filter(Boolean).join(' — ') || linhas[0].slice(0, 160);
+    }
+    function quando(iso) { return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); }
+    function grupos() {
+      var m = {};
+      (ER.list || []).forEach(function (r) {
+        if (ER.tipo !== 'todos' && tipo(r) !== ER.tipo) return;
+        if (ER.plat !== 'todas' && plat(r) !== ER.plat) return;
+        var k = tipo(r) + '|' + plat(r) + '|' + causa(r);
+        (m[k] = m[k] || { chave: k, tipo: tipo(r), plat: plat(r), causa: causa(r), itens: [] }).itens.push(r);
+      });
+      return Object.keys(m).map(function (k) { return m[k]; })
+        .sort(function (a, b) { return b.itens.length - a.itens.length || (b.itens[0].happened_at > a.itens[0].happened_at ? 1 : -1); });
+    }
+    function unicos(l, f) {
+      var s = {}; l.forEach(function (x) { var v = f(x); if (v) s[v] = (s[v] || 0) + 1; });
+      return Object.keys(s).sort(function (a, b) { return s[b] - s[a]; }).map(function (v) { return s[v] > 1 ? v + ' (' + s[v] + ')' : v; }).join(', ');
+    }
+    var ROT = { travamento: 'Travamento', falha: 'Falha', aviso: 'Aviso' };
+    function chip(valor, atual, rotulo, set) {
+      return h('button', { class: 'chiptog' + (valor === atual ? ' on' : ''), onclick: function () { set(valor); paint(); } }, rotulo);
+    }
+    function paint() {
+      var l = ER.list || [];
+      var nT = l.filter(function (r) { return tipo(r) === 'travamento'; }).length, nF = l.filter(function (r) { return tipo(r) === 'falha'; }).length;
+      var cab = h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap', width: '100%' } },
+        h('div', { class: 'grow', style: { minWidth: '220px' } }, h('div', { class: 'semi' }, 'Falhas e travamentos do app'),
+          h('div', { class: 'muted small' }, ER.list === null ? (ER.err || 'Conferindo…') : !l.length ? 'Nada nos últimos ' + ER.dias + ' dias.' :
+            l.length + ' nos últimos ' + ER.dias + ' dias · ' + nF + (nF === 1 ? ' falha' : ' falhas') + ' · ' + nT + (nT === 1 ? ' travamento' : ' travamentos'))),
+        h('select', { class: 'input', style: { width: 'auto', minHeight: '40px' }, onchange: function (e) { ER.dias = +e.target.value; carregar(); } },
+          [7, 30, 90, 365].map(function (d) { return h('option', { value: d, selected: d === ER.dias }, d === 365 ? 'Último ano' : 'Últimos ' + d + ' dias'); })),
+        h('button', { class: 'btn2', onclick: carregar }, 'Atualizar'));
+      var kids = [cab];
+      if (l.length) {
+        kids.push(h('div', { class: 'hscroll' },
+          chip('todos', ER.tipo, 'Tudo', function (v) { ER.tipo = v; }), chip('travamento', ER.tipo, 'Travamentos', function (v) { ER.tipo = v; }),
+          chip('falha', ER.tipo, 'Falhas', function (v) { ER.tipo = v; }), chip('aviso', ER.tipo, 'Avisos', function (v) { ER.tipo = v; }),
+          chip('todas', ER.plat, 'Android e iPhone', function (v) { ER.plat = v; }), chip('android', ER.plat, 'Android', function (v) { ER.plat = v; }),
+          chip('iphone', ER.plat, 'iPhone', function (v) { ER.plat = v; })));
+        var gs = grupos();
+        kids.push(h('div', { class: 'adm-pesq-lista' }, gs.length ? gs.map(grupo) : [h('div', { class: 'muted small' }, 'Nada com esse filtro.')]));
+      }
+      box.replaceChildren.apply(box, kids);
+    }
+    function grupo(g) {
+      var aberto = !!ER.aberto[g.chave];
+      var ult = g.itens[0];
+      return h('div', { class: 'adm-pesq-item adm-erro ' + g.tipo },
+        h('div', { class: 'row', style: { gap: '8px', alignItems: 'flex-start' } },
+          h('div', { class: 'grow' },
+            h('div', { class: 'semi' }, h('span', { class: 'adm-erro-tag' }, ROT[g.tipo] + ' · ' + (g.plat === 'iphone' ? 'iPhone' : 'Android')),
+              ' ', g.itens.length + (g.itens.length === 1 ? ' vez' : ' vezes')),
+            h('div', { class: 'mono small', style: { overflowWrap: 'anywhere' } }, g.causa)),
+          h('span', { class: 'muted small', style: { whiteSpace: 'nowrap' } }, 'Última: ' + quando(ult.happened_at))),
+        h('div', { class: 'muted small' }, 'Versões: ' + (unicos(g.itens, function (r) { return r.app_version; }) || '?') +
+          ' · Celulares: ' + (unicos(g.itens, function (r) { return [r.device, r.android].filter(Boolean).join(' · '); }) || '?') +
+          ' · Pessoas: ' + (unicos(g.itens, function (r) { return r.pessoa; }) || '—')),
+        h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+          h('button', { class: 'btn2', onclick: function () { ER.aberto[g.chave] = !aberto; paint(); } }, aberto ? 'Esconder os detalhes' : 'Ver os detalhes'),
+          h('button', { class: 'btn2', onclick: function () { copiar(ult.report); } }, 'Copiar o último'),
+          h('button', { class: 'btn2', disabled: ER.busy, onclick: function () { resolver(g); } }, 'Resolvido (apagar o grupo)')),
+        aberto ? h('div', { style: { display: 'grid', gap: '8px' } }, g.itens.slice(0, 20).map(function (r) {
+          return h('div', null,
+            h('div', { class: 'muted small' }, quando(r.happened_at) + ' · ' + (r.app_version || '?') + ' · ' + [r.device, r.android].filter(Boolean).join(' · ') + (r.pessoa ? ' · ' + r.pessoa : '')),
+            h('pre', { class: 'adm-erro-pre' }, r.report));
+        })) : null);
+    }
+    function copiar(t) {
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Copiado. Cole na conversa com o Claude.'); },
+        function () { toast('Não deu para copiar: abra os detalhes e selecione o texto.'); });
+    }
+    async function resolver(g) {
+      if (!confirm('Apagar os ' + g.itens.length + ' relatório(s) deste grupo? Faça isso depois que a correção estiver no ar.')) return;
+      ER.busy = true; paint();
+      var r = await sb.rpc('admin_erros_apagar', { _ids: g.itens.map(function (x) { return x.id; }) });
+      ER.busy = false;
+      if (r.error) { toast(r.error.message); paint(); return; }
+      toast(r.data + ' relatório(s) apagado(s).');
+      carregar();
+    }
+    async function carregar() {
+      var r = await sb.rpc('admin_erros', { _dias: ER.dias });
+      if (r.error) { ER.list = null; ER.err = /admin_erros/.test(r.error.message) ? 'Rode a migração 0066 no Supabase.' : r.error.message; }
+      else { ER.list = r.data || []; ER.err = null; }
+      paint();
+    }
+    paint(); carregar();
     return box;
   }
 

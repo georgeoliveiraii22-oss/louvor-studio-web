@@ -1982,6 +1982,12 @@ body:has(.scrim) .appaviso, body:has(.sheetwrap) .appaviso { display: none; }   
 .adm-pesq-lista { width: 100%; display: grid; gap: 8px; }
 .adm-pesq-item { padding: 10px 12px; border-radius: 12px; background: var(--control); display: grid; gap: 4px; overflow-wrap: anywhere; }
 .adm-pesq-item .txt { white-space: pre-wrap; color: var(--hi); }
+.adm-erro { border-left: 3px solid var(--muted); }
+.adm-erro.falha { border-left-color: var(--bad, #ff6b6b); }
+.adm-erro.travamento { border-left-color: var(--warn, #f5b84b); }
+.adm-erro-tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, .08); color: var(--hi); }
+.adm-erro-pre { margin: 4px 0 0; padding: 10px; max-height: 320px; overflow: auto; border-radius: 10px; background: rgba(0, 0, 0, .35);
+  font: 500 11.5px/1.45 'Geist Mono', ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text, #cadae7); }
 
 /* Pop-up de assinatura do plano Banda (js/oferta.js). */
 .of-topo { display: grid; gap: 8px; }
