@@ -216,6 +216,9 @@
     // O processador roda numa "worklet" carregada do próprio site (o padrão seria um blob:, que a segurança do site não deixa).
     window.SignalsmithStretch.moduleUrl = new URL('vendor/signalsmith-stretch.js', location.href).href;
     var a = await window.SignalsmithStretch(ctx), b = await window.SignalsmithStretch(ctx);
+    // Mais leve para o celular: o preset "cheaper" (o mesmo do Android) e a conta espalhada em pedaços pequenos,
+    // sem picos que fazem o som falhar.
+    try { await Promise.all([a, b].map(function (n) { return n.configure({ blockMs: null, preset: 'cheaper', splitComputation: true }); })); } catch (e) { /* segue no padrão */ }
     fx = { ctx: ctx, p: a, k: b, lat: 0, on: false };
     try { fx.lat = Number(await a.latency()) || 0; } catch (e) { fx.lat = 0; }
     return fx;
