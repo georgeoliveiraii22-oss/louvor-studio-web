@@ -109,7 +109,7 @@
     return U.panel('Plano da banda', 'BadgeCheck',
       U.keyValue('Plano', p.nome),
       bill,
-      U.keyValue('Pessoas', p.pessoas ? people + ' de ' + p.pessoas : String(people)),
+      U.keyValue('Pessoas', p.pessoas ? people + ' de ' + (p.pessoas + Number(org.bonus_members || 0)) : String(people)),
       U.keyValue('Espaço usado', L.bytes(S.storageUsed) + ' de ' + L.bytes(limit)),
       U.bar(f, f > 0.9 ? 'var(--bad)' : f > 0.75 ? 'var(--warn)' : null),
       leader ? null : U.body('Quem escolhe o plano da banda é o líder.', 'var(--muted)', 12),

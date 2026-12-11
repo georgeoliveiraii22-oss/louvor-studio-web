@@ -38,7 +38,8 @@
   function plano(id) { return P.achar(id); }
   function extrasOf(o) {
     var base = plano(o.plan).gb * GB;
-    return o.plan === 'free' ? 0 : Math.max(0, Math.round((o.storage_limit_bytes - base) / (50 * GB)));
+    // a cortesia de espaço (0067) não é espaço extra pago
+    return o.plan === 'free' ? 0 : Math.max(0, Math.round((o.storage_limit_bytes - Number(o.bonus_storage_bytes || 0) - base) / (50 * GB)));
   }
   function mensal(planId, extras) { var p = plano(planId); return p.mensal ? p.mensal + extras * P.EXTRA.mensal : 0; }
   function toast(t) {
@@ -975,14 +976,15 @@
     var p = plano(o.plan), ex = extrasOf(o);
     var used = Number(o.storage_used || 0), lim = Number(o.storage_limit_bytes || 1);
     var f = Math.min(1, used / lim);
-    var over = p.pessoas && o.people > p.pessoas;
+    var maxp = p.pessoas ? p.pessoas + Number(o.bonus_members || 0) : 0;
+    var over = maxp && o.people > maxp;
     return h('article', { class: 'adm-row' },
       h('div', { class: 'adm-who' },
         h('div', { class: 'hi semi ell', style: { fontSize: '16px' } }, o.name),
         h('div', { class: 'muted small ell' }, (o.leader_name || 'Sem líder') + (o.leader_email ? ' · ' + o.leader_email : '')),
         h('div', { class: 'muted tiny' }, 'Criada em ' + new Date(o.created_at).toLocaleDateString('pt-BR'))),
       h('span', { class: 'adm-plan p-' + o.plan }, p.nome + (ex ? ' + ' + ex * 50 + ' GB' : '')),
-      h('div', { class: 'adm-num' + (over ? ' warn' : '') }, h('span', { html: icon('users', 15) }), o.people + (p.pessoas ? ' de ' + p.pessoas : '')),
+      h('div', { class: 'adm-num' + (over ? ' warn' : '') }, h('span', { html: icon('users', 15) }), o.people + (maxp ? ' de ' + maxp : '')),
       h('div', { class: 'adm-space' }, h('div', { class: 'row', style: { gap: '6px' } }, h('span', { html: icon('cloud', 15) }), h('span', { class: 'small' }, bytes(used) + ' de ' + bytes(lim))),
         h('div', { class: 'bar' }, h('i', { style: { width: (f * 100).toFixed(1) + '%', background: f > 0.9 ? 'var(--bad)' : f > 0.75 ? 'var(--warn)' : null } }))),
       h('button', { class: 'btn2', onclick: function () { editPlan(o); } }, 'Mudar plano'));
@@ -994,7 +996,8 @@
     var scrim = h('div', { class: 'scrim', onclick: function () { if (!st.busy) scrim.remove(); } });
     function build() {
       var p = plano(st.plan);
-      var gb = p.gb + (st.plan === 'free' ? 0 : st.extras * 50);
+      var bgb = Number(o.bonus_storage_bytes || 0) / GB, bp = Number(o.bonus_members || 0);
+      var gb = Math.round((p.gb + (st.plan === 'free' ? 0 : st.extras * 50) + bgb) * 10) / 10;
       var price = mensal(st.plan, st.plan === 'free' ? 0 : st.extras);
       var box = h('div', { class: 'dialog adm-dialog', role: 'dialog', 'aria-modal': 'true', onclick: function (e) { e.stopPropagation(); } },
         h('div', { class: 'dt' }, 'Plano de ' + o.name),
@@ -1011,7 +1014,7 @@
             h('button', { class: 'iconbtn', 'aria-label': 'Menos', disabled: st.extras <= 0, html: icon('minus', 18), onclick: function () { st.extras--; build(); } }),
             h('span', { class: 'n' }, String(st.extras)),
             h('button', { class: 'iconbtn', 'aria-label': 'Mais', disabled: st.extras >= 20, html: icon('plus', 18), onclick: function () { st.extras++; build(); } })) : null,
-          h('div', { class: 'adm-sum' }, 'Fica: ' + gb + ' GB · ' + (p.pessoas ? 'até ' + p.pessoas + ' pessoas' : 'pessoas sem limite') + ' · ' + (price ? P.reais(price) + '/mês' : 'grátis')),
+          h('div', { class: 'adm-sum' }, 'Fica: ' + String(gb).replace('.', ',') + ' GB · ' + (p.pessoas ? 'até ' + (p.pessoas + bp) + ' pessoas' : 'pessoas sem limite') + (bgb || bp ? ' (com a cortesia)' : '') + ' · ' + (price ? P.reais(price) + '/mês' : 'grátis')),
           Number(o.storage_used) > gb * GB ? h('div', { class: 'warn small' }, 'A banda já usa ' + bytes(Number(o.storage_used)) + ': nada é apagado, mas ela não sobe arquivo novo até liberar espaço.') : null),
         h('div', { class: 'da' },
           h('button', { class: 'textbtn muted', disabled: st.busy, onclick: function () { scrim.remove(); } }, 'Cancelar'),
