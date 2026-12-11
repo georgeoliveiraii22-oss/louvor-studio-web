@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.42.6', [
+      'Envio da multitrack mais firme: se a internet oscilar, cada faixa é tentada de novo sozinha, sem perder as que já foram.',
+    ]],
     ['1.42.1', [
       'Funções: tocar numa função só marca. Para valer (e avisar a pessoa), toque em Salvar. Assim um toque sem querer não muda nada.',
       'Equipes fixas: marque as pessoas e toque em Salvar.',

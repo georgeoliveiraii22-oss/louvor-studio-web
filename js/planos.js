@@ -273,6 +273,29 @@
     return sec;
   }
 
+  // ------------------------------------------------------------------ Cupons (migração 0069)
+  // O link louvorstudio.app.br/planos/?cupom=CODIGO guarda o código por 7 dias neste navegador (vale também depois de
+  // entrar na conta). Quem decide o preço é a função `assinar`; aqui só mostra.
+  var CUPOM_KEY = 'ls_cupom', MINIMO = 5;
+  function guardarCupom(c) {
+    try { if (c) localStorage.setItem(CUPOM_KEY, JSON.stringify({ c: String(c).trim().toUpperCase(), t: Date.now() })); else localStorage.removeItem(CUPOM_KEY); } catch (e) { /* sem armazenamento */ }
+  }
+  function cupomGuardado() {
+    try {
+      var x = JSON.parse(localStorage.getItem(CUPOM_KEY) || 'null');
+      return x && x.c && Date.now() - x.t < 7 * 86400000 ? x.c : '';
+    } catch (e) { return ''; }
+  }
+  function textoCupom(c) {
+    var d = c.tipo === 'pct' ? String(Number(c.valor)).replace('.', ',') + '% de desconto' : reais(Number(c.valor)) + ' de desconto';
+    var n = Number(c.pagamentos);
+    return d + (n === 0 ? ' em todos os pagamentos' : n === 1 ? ' no primeiro pagamento' : ' nos ' + n + ' primeiros pagamentos');
+  }
+  function comCupom(v, c) {
+    var r = c.tipo === 'pct' ? v * (1 - Number(c.valor) / 100) : v - Number(c.valor);
+    return Math.round(Math.max(0, r) * 100) / 100;
+  }
+
   // ------------------------------------------------------------------ Assinar (Asaas)
   function cliente() {
     if (window.L && window.L.sb) return window.L.sb;
@@ -371,6 +394,43 @@
     var inNome = document.createElement('input'); inNome.placeholder = ' '; inNome.autocomplete = 'name'; inNome.maxLength = 100; inNome.required = true;
     var inDoc = document.createElement('input'); inDoc.placeholder = ' '; inDoc.inputMode = 'numeric'; inDoc.maxLength = 18; inDoc.required = true;
     var total = el('p', 'hi semi');
+    // Cupom: começa escondido atrás de "Tenho um cupom", a não ser que já venha um código (link ou opts.cupom).
+    var cupomIni = opts.cupom || cupomGuardado();
+    var cupom = null;   // o que o banco confirmou (cupom_conferir)
+    var inCupom = document.createElement('input'); inCupom.placeholder = ' '; inCupom.maxLength = 30; inCupom.autocomplete = 'off';
+    inCupom.style.textTransform = 'uppercase'; inCupom.value = cupomIni;
+    var btCupom = el('button', 'btn2', 'Aplicar'); btCupom.type = 'button';
+    var cupomMsg = el('p', 'small'); cupomMsg.setAttribute('aria-live', 'polite');
+    var cupomLinha = el('div', 'row'); cupomLinha.style.cssText = 'gap:8px;align-items:stretch';
+    var cupomCampo = campo('Cupom de desconto', inCupom); cupomCampo.style.flex = '1';
+    cupomLinha.appendChild(cupomCampo); cupomLinha.appendChild(btCupom);
+    var cupomBox = el('div'); cupomBox.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+    cupomBox.appendChild(cupomLinha); cupomBox.appendChild(cupomMsg);
+    var abreCupom = el('button', 'textbtn', 'Tenho um cupom'); abreCupom.type = 'button';
+    abreCupom.style.cssText = 'align-self:flex-start;padding:0';
+    abreCupom.onclick = function () { abreCupom.remove(); cupomBox.style.display = 'flex'; inCupom.focus(); };
+    if (!cupomIni) cupomBox.style.display = 'none';
+    async function conferirCupom() {
+      var cod = inCupom.value.trim().toUpperCase();
+      cupom = null; cupomMsg.textContent = ''; cupomMsg.style.color = '';
+      if (!cod) { guardarCupom(''); conta(); return true; }
+      btCupom.disabled = true; btCupom.textContent = 'Conferindo…';
+      var r = await sb.rpc('cupom_conferir', { _codigo: cod, _org: selBanda.value, _plan: selPlano.value, _ciclo: selCiclo.value });
+      btCupom.disabled = false; btCupom.textContent = 'Aplicar';
+      var d = r.data || {};
+      if (r.error || !d.ok) {
+        cupomMsg.style.color = 'var(--bad)';
+        cupomMsg.textContent = r.error ? (/cupom_conferir/.test(r.error.message) ? 'Os cupons ainda não estão ligados.' : r.error.message) : (d.erro || 'Cupom não encontrado.');
+        conta(); return false;
+      }
+      cupom = d; guardarCupom(cod);
+      cupomMsg.style.color = 'var(--good, #34d399)';
+      cupomMsg.textContent = 'Cupom ' + d.codigo + ': ' + textoCupom(d) + '.';
+      conta(); return true;
+    }
+    btCupom.onclick = conferirCupom;
+    inCupom.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); conferirCupom(); } });
+    inCupom.oninput = function () { if (cupom) { cupom = null; cupomMsg.textContent = ''; conta(); } };
     var erro = el('p', null); erro.style.color = 'var(--bad)'; erro.setAttribute('role', 'alert');
 
     function bandaAtual() { return bandas.filter(function (b) { return b.id === selBanda.value; })[0]; }
@@ -384,14 +444,21 @@
       else { cxLive.disabled = false; txLive.textContent = '+ ' + reais(LS_LIVE.mensal) + ' por mês. Vale para a banda toda.'; }
       var comLive = cxLive.checked && !p.lsLive;
       var mes = p.mensal + EXTRA.mensal * ex + (comLive ? LS_LIVE.mensal : 0);
-      total.textContent = selCiclo.value === 'anual'
-        ? 'Total: ' + reais(Math.round(mes * MESES_PAGOS_NO_ANO * 100) / 100) + ' por ano'
-        : 'Total: ' + reais(Math.round(mes * 100) / 100) + ' por mês';
+      var anual = selCiclo.value === 'anual', unid = anual ? ' por ano' : ' por mês';
+      var cheio = Math.round((anual ? mes * MESES_PAGOS_NO_ANO : mes) * 100) / 100;
+      if (!cupom) { total.textContent = 'Total: ' + reais(cheio) + unid; return; }
+      var com = comCupom(cheio, cupom), n = Number(cupom.pagamentos);
+      if (com < MINIMO) { total.textContent = 'Total: ' + reais(cheio) + unid + ' (com este cupom ficaria abaixo de R$ 5,00, o mínimo para cobrar)'; return; }
+      total.textContent = n === 0 ? 'Total com o cupom: ' + reais(com) + unid
+        : 'Total com o cupom: ' + reais(com) + (n === 1 ? (anual ? ' no primeiro ano' : ' no primeiro mês') : (anual ? ' por ano nos ' + n + ' primeiros anos' : ' por mês nos ' + n + ' primeiros meses')) +
+          '. Depois, ' + reais(cheio) + unid + '.';
     }
     ajustarPlano(); conta();
-    selBanda.onchange = function () { ajustarPlano(); conta(); };
-    selPlano.onchange = function () { if (!achar(selPlano.value).lsLive && cxLive.disabled) cxLive.checked = !!liveIni; conta(); };
-    selCiclo.onchange = conta; inExtras.oninput = conta; cxLive.onchange = conta;
+    // mudou banda, plano ou forma de pagar: o cupom precisa ser conferido de novo (pode não valer mais)
+    function reconferir() { if (inCupom.value.trim() && cupomBox.style.display !== 'none') conferirCupom(); else conta(); }
+    selBanda.onchange = function () { ajustarPlano(); reconferir(); };
+    selPlano.onchange = function () { if (!achar(selPlano.value).lsLive && cxLive.disabled) cxLive.checked = !!liveIni; reconferir(); };
+    selCiclo.onchange = reconferir; inExtras.oninput = conta; cxLive.onchange = conta;
 
     if (opts.org && bandas.some(function (b) { return b.id === opts.org; })) { selBanda.value = opts.org; ajustarPlano(); conta(); }
     if (bandas.length > 1) form.appendChild(campo('Banda', selBanda));
@@ -403,6 +470,8 @@
     }
     form.appendChild(campo('Nome de quem paga', inNome));
     form.appendChild(campo('CPF ou CNPJ de quem paga', inDoc));
+    if (!cupomIni) form.appendChild(abreCupom);
+    form.appendChild(cupomBox);
     form.appendChild(total);
     form.appendChild(el('p', 'muted small', 'Na próxima tela, no ambiente seguro do Asaas, você escolhe Pix, boleto ou cartão. O plano da banda muda sozinho quando o pagamento for confirmado. Dá para cancelar quando quiser.'));
     form.appendChild(erro);
@@ -413,12 +482,16 @@
       ev.preventDefault();
       if (opts.previa) return;   // conferência do pop-up: nunca gera nem troca cobrança
       erro.textContent = '';
+      // código digitado e ainda não conferido: confere antes; inválido não segue (para não cobrar o preço cheio sem querer)
+      if (inCupom.value.trim() && !cupom && cupomBox.style.display !== 'none') {
+        if (!(await conferirCupom())) { erro.textContent = 'Confira o cupom ou apague o código para assinar sem ele.'; return; }
+      }
       ir.disabled = true; ir.textContent = 'Abrindo a cobrança…';
       try {
         var res = await sb.functions.invoke(FN_ASSINAR, { body: {
           org_id: selBanda.value, plan: selPlano.value, cycle: selCiclo.value,
           extras: parseInt(inExtras.value, 10) || 0, ls_live: cxLive.checked && !achar(selPlano.value).lsLive,
-          name: inNome.value, cpf_cnpj: inDoc.value
+          name: inNome.value, cpf_cnpj: inDoc.value, cupom: cupom ? cupom.codigo : ''
         } });
         var msg = null;
         if (res.error) {
@@ -436,11 +509,12 @@
     };
     tela(planoId ? 'Assinar o ' + (opts.simples ? 'plano ' : '') + achar(planoId).nome : liveIni ? 'Adicionar o LS Live' : 'Espaço extra', [form]);
     setTimeout(function () { inNome.focus(); }, 50);
+    if (cupomIni) conferirCupom();
   }
 
   function achar(id) {
     return PLANOS.filter(function (p) { return p.id === id; })[0] || PLANOS[0];
   }
 
-  window.LSPlanos = { FN_ASSINAR: FN_ASSINAR, PLANOS: PLANOS, EXTRA: EXTRA, LS_LIVE: LS_LIVE, CHECKOUT: CHECKOUT, GB: GB, secao: secao, achar: achar, reais: reais, assinar: assinar };
+  window.LSPlanos = { guardarCupom: guardarCupom, cupomGuardado: cupomGuardado, textoCupom: textoCupom, FN_ASSINAR: FN_ASSINAR, PLANOS: PLANOS, EXTRA: EXTRA, LS_LIVE: LS_LIVE, CHECKOUT: CHECKOUT, GB: GB, secao: secao, achar: achar, reais: reais, assinar: assinar };
 })();

@@ -87,7 +87,7 @@
   // ------------------------------------------------------------------ Carregar
   var deHash = (location.hash || '').replace('#', '');
   // Endereços antigos (#geral, #pessoas, #acompanhar, #popup) caem na aba nova equivalente.
-  C.aba = { hoje: 'hoje', mensagens: 'mensagens', bandas: 'bandas', funil: 'funil', numeros: 'numeros', comunicar: 'comunicar',
+  C.aba = { hoje: 'hoje', mensagens: 'mensagens', bandas: 'bandas', funil: 'funil', numeros: 'numeros', comunicar: 'comunicar', cupons: 'cupons',
             geral: 'numeros', popup: 'numeros', pessoas: 'bandas', acompanhar: 'hoje' }[deHash] || 'hoje';
   async function load() {
     var s = await sb.auth.getSession();
@@ -99,6 +99,7 @@
   }
   async function recarregar() {
     C.erro = null;
+    if (C.aba === 'cupons') carregarCupons().then(render);
     var r = await Promise.all([sb.rpc('admin_crm_resumo'), sb.rpc('admin_crm_pessoas'), sb.rpc('admin_crm_bandas')]);
     var falha = r.find(function (x) { return x.error; });
     if (falha) {
@@ -122,12 +123,12 @@
   // ------------------------------------------------------------------ Tela
   // Cinco abas (02/12/2026, com HubSpot, Pipedrive e Close como referência): Hoje (só o que pede ação), Bandas (a banda
   // é o cliente e as pessoas ficam dentro dela), Funil (quadro pela situação de cada banda), Números e Comunicar.
-  var ABAS = [['hoje', 'Hoje'], ['mensagens', 'Mensagens'], ['bandas', 'Bandas'], ['funil', 'Funil'], ['numeros', 'Números'], ['comunicar', 'Comunicar']];
+  var ABAS = [['hoje', 'Hoje'], ['mensagens', 'Mensagens'], ['bandas', 'Bandas'], ['funil', 'Funil'], ['numeros', 'Números'], ['comunicar', 'Comunicar'], ['cupons', 'Cupons']];
   function render() {
     var urg = C.pessoas && !C.erro ? urgentes() : 0;
     var corpo = C.erro ? h('div', { class: 'crm-vazio' }, h('div', { class: 'semi hi' }, 'Não deu para carregar o CRM'), h('div', { class: 'muted' }, C.erro))
       : !C.pessoas ? h('div', { class: 'crm-esqueleto' }, [1, 2, 3, 4].map(function () { return h('div'); }))
-      : C.aba === 'hoje' ? hojeView() : C.aba === 'mensagens' ? mensagensView() : C.aba === 'bandas' ? bandasView() : C.aba === 'funil' ? funilView() : C.aba === 'numeros' ? numerosView() : comunicarView();
+      : C.aba === 'hoje' ? hojeView() : C.aba === 'mensagens' ? mensagensView() : C.aba === 'bandas' ? bandasView() : C.aba === 'funil' ? funilView() : C.aba === 'numeros' ? numerosView() : C.aba === 'cupons' ? cuponsView() : comunicarView();
     // replaceChildren escreveria "null" na página: só entra o que existe.
     root.replaceChildren.apply(root, [
       h('header', { class: 'adm-top' }, h('div', { class: 'wrap' },
@@ -150,6 +151,7 @@
   function irAba(a) {
     C.aba = a; C.ficha = null; C.fichaBanda = null; render(); window.scrollTo(0, 0);
     if (a === 'mensagens') carregarConversas().then(render);
+    if (a === 'cupons') carregarCupons().then(render);
     try { history.replaceState(null, '', '#' + a); } catch (e) { /* sem histórico: tudo bem */ }
   }
   // Esc fecha a ficha de cima (a da pessoa fica por cima da ficha da banda).
@@ -879,6 +881,205 @@
     return [visaoGeral(), espacoView(),
       h('div', { class: 'crm-tit crm-sep' }, h('h2', null, 'Pop-up do plano Banda'), h('span', { class: 'muted small' }, 'líderes que viram o convite para assinar')),
       popupView()];
+  }
+
+  // ------------------------------------------------------------------ Cupons (0069): desconto na assinatura pelo site
+  // O cupom vale só para quem assina pelo site (Asaas). A função `assinar` cria a assinatura com o valor menor e a função
+  // `asaas` volta ao preço cheio quando acabam os pagamentos com desconto. Se o Asaas não aceitar, o uso fica marcado
+  // aqui ("Ajustar à mão") até alguém mudar o valor no painel do Asaas e tocar em "Já ajustei".
+  var CUP_PLANOS = [['banda', 'Banda'], ['ministerio', 'Ministério'], ['igreja', 'Igreja']];
+  var CUP_CICLOS = [['mensal', 'Mensal'], ['anual', 'Anual']];
+  var SITE = 'https://louvorstudio.app.br';
+  async function carregarCupons() {
+    var r = await sb.rpc('admin_cupons');
+    C.cupErro = r.error ? (/admin_cupons/.test(r.error.message) ? 'Falta rodar a migração 0069 (cupons) no Supabase, no SQL Editor.' : r.error.message) : null;
+    C.cupons = r.error ? [] : (r.data || []);
+  }
+  function cupTexto(c) {
+    return Planos && Planos.textoCupom ? Planos.textoCupom(c) : (c.tipo === 'pct' ? c.valor + '%' : 'R$ ' + c.valor);
+  }
+  function cupVencido(c) { return c.valido_ate && ms(c.valido_ate) < Date.now(); }
+  function cupLink(c) { return SITE + '/planos/?cupom=' + encodeURIComponent(c.codigo); }
+  function novoCupom() {
+    return { id: null, codigo: '', descricao: '', tipo: 'pct', valor: '20', pagamentos: '1', planos: ['banda', 'ministerio', 'igreja'],
+             ciclos: ['mensal', 'anual'], valido_ate: '', max_usos: '', uma_por_banda: true, ativo: true };
+  }
+  function editarCupom(c) {
+    C.cupForm = { id: c.id, codigo: c.codigo, descricao: c.descricao || '', tipo: c.tipo, valor: String(c.valor).replace('.', ','),
+      pagamentos: String(c.pagamentos), planos: (c.planos || []).slice(), ciclos: (c.ciclos || []).slice(),
+      valido_ate: c.valido_ate ? new Date(c.valido_ate).toISOString().slice(0, 10) : '', max_usos: c.max_usos ? String(c.max_usos) : '',
+      uma_por_banda: c.uma_por_banda !== false, ativo: c.ativo !== false };
+    render(); window.scrollTo(0, 0);
+  }
+  function dadosCupom(f) {
+    var valor = parseFloat(String(f.valor).replace(',', '.')), pag = parseInt(f.pagamentos, 10), max = f.max_usos === '' ? null : parseInt(f.max_usos, 10);
+    var cod = String(f.codigo).trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{3,30}$/.test(cod)) return { erro: 'Código: de 3 a 30 letras ou números, sem espaço nem acento (pode usar - e _).' };
+    if (isNaN(valor) || valor <= 0) return { erro: 'Escreva o valor do desconto.' };
+    if (f.tipo === 'pct' && valor > 90) return { erro: 'O desconto vai até 90%. Para liberar sem cobrança, use a cortesia na ficha da banda.' };
+    if (isNaN(pag) || pag < 0 || pag > 36) return { erro: 'Pagamentos com desconto: de 0 (todos) a 36.' };
+    if (max !== null && (isNaN(max) || max < 1)) return { erro: 'Máximo de usos: deixe vazio para não ter limite, ou um número a partir de 1.' };
+    if (!f.planos.length) return { erro: 'Escolha pelo menos um plano.' };
+    if (!f.ciclos.length) return { erro: 'Escolha mensal, anual ou os dois.' };
+    // fim do dia escolhido, no horário de Brasília
+    var ate = f.valido_ate ? f.valido_ate + 'T23:59:59-03:00' : '';
+    return { codigo: cod, descricao: f.descricao.trim(), tipo: f.tipo, valor: valor, pagamentos: pag, planos: f.planos, ciclos: f.ciclos,
+             valido_ate: ate, max_usos: max === null ? '' : max, uma_por_banda: !!f.uma_por_banda, ativo: !!f.ativo };
+  }
+  function exemploCupom(f) {
+    var d = dadosCupom(f);
+    if (d.erro) return '';
+    var plano = Planos.achar(d.planos[0]), anual = d.ciclos.indexOf('mensal') < 0;
+    var cheio = Math.round((anual ? plano.mensal * 10 : plano.mensal) * 100) / 100;
+    var com = d.tipo === 'pct' ? cheio * (1 - d.valor / 100) : cheio - d.valor;
+    com = Math.round(Math.max(0, com) * 100) / 100;
+    if (com < 5) return 'Atenção: no plano ' + plano.nome + (anual ? ' anual' : ' mensal') + ' a cobrança ficaria abaixo de R$ 5,00 (o mínimo para cobrar) e o cupom não vai funcionar nele.';
+    var n = d.pagamentos, quando = n === 0 ? ' sempre' : n === 1 ? (anual ? ' no primeiro ano' : ' no primeiro mês') : (anual ? ' nos ' + n + ' primeiros anos' : ' nos ' + n + ' primeiros meses');
+    return 'Exemplo: plano ' + plano.nome + (anual ? ' anual' : ' mensal') + ' sai de ' + reais(cheio) + ' por ' + reais(com) + quando + (n ? ', depois volta a ' + reais(cheio) + '.' : '.');
+  }
+  function cupomForm() {
+    var f = C.cupForm;
+    function inp(rot, campo, at) {
+      return h('label', { class: 'crm-sel' }, h('span', { class: 'muted small' }, rot),
+        h('input', Object.assign({ class: 'crm-in', value: f[campo], oninput: function (e) { f[campo] = e.target.value; var x = root.querySelector('.cup-ex'); if (x) x.textContent = exemploCupom(f); } }, at || {})));
+    }
+    function chips(lista, campo) {
+      return h('div', { class: 'crm-chips' }, lista.map(function (o) {
+        var on = f[campo].indexOf(o[0]) >= 0;
+        return h('button', { type: 'button', class: 'chiptog' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: function () {
+          f[campo] = on ? f[campo].filter(function (x) { return x !== o[0]; }) : f[campo].concat([o[0]]); render();
+        } }, o[1]);
+      }));
+    }
+    function caixa(rot, campo) {
+      return h('label', { class: 'row small', style: { gap: '8px', cursor: 'pointer' } },
+        h('input', { type: 'checkbox', checked: f[campo], onchange: function (e) { f[campo] = e.target.checked; } }), rot);
+    }
+    async function salvar(e) {
+      var d = dadosCupom(f);
+      if (d.erro) { toast(d.erro); return; }
+      e.target.disabled = true;
+      var r = await sb.rpc('admin_cupom_salvar', { _id: f.id, _d: d });
+      e.target.disabled = false;
+      if (r.error) { toast(/admin_cupom/.test(r.error.message) ? 'Falta rodar a migração 0069 (cupons) no Supabase.' : r.error.message); return; }
+      toast(f.id ? 'Cupom salvo.' : 'Cupom ' + d.codigo + ' criado.');
+      C.cupForm = null; C.cupAberto = r.data; C.cupUsos = null;
+      await carregarCupons(); render(); abrirCupom(r.data, true);
+    }
+    return h('section', { class: 'crm-painel cup-form' },
+      h('div', { class: 'crm-tit' }, h('h2', null, f.id ? 'Editar o cupom' : 'Novo cupom'),
+        h('span', { class: 'muted small' }, f.id ? 'quem já assinou com ele continua com o desconto que pegou' : 'vale só para quem assina pelo site')),
+      h('div', { class: 'crm-sels' },
+        inp('Código (o que a pessoa digita)', 'codigo', { maxlength: 30, placeholder: 'LOUVOR20', style: { textTransform: 'uppercase' } }),
+        inp('Anotação (só você vê)', 'descricao', { maxlength: 200, placeholder: 'Ex.: campanha de dezembro' }),
+        h('label', { class: 'crm-sel' }, h('span', { class: 'muted small' }, 'Tipo de desconto'),
+          h('select', { onchange: function (e) { f.tipo = e.target.value; render(); } },
+            h('option', { value: 'pct', selected: f.tipo === 'pct' }, 'Porcentagem (%)'),
+            h('option', { value: 'reais', selected: f.tipo === 'reais' }, 'Valor em reais (R$)'))),
+        inp(f.tipo === 'pct' ? 'Desconto (%)' : 'Desconto (R$ em cada cobrança)', 'valor', { inputmode: 'decimal' }),
+        inp('Pagamentos com desconto (0 = todos)', 'pagamentos', { type: 'number', min: 0, max: 36, inputmode: 'numeric' }),
+        inp('Máximo de usos (vazio = sem limite)', 'max_usos', { type: 'number', min: 1, inputmode: 'numeric' }),
+        inp('Vale até (vazio = sem prazo)', 'valido_ate', { type: 'date' })),
+      h('div', { class: 'muted tiny' }, 'No pagamento mensal, cada pagamento é um mês; no anual, é um ano. Desconto em reais sai de cada cobrança.'),
+      h('div', null, h('div', { class: 'muted small', style: { marginBottom: '6px' } }, 'Planos'), chips(CUP_PLANOS, 'planos')),
+      h('div', null, h('div', { class: 'muted small', style: { marginBottom: '6px' } }, 'Forma de pagar'), chips(CUP_CICLOS, 'ciclos')),
+      caixa('Cada banda usa uma vez só', 'uma_por_banda'),
+      f.id ? caixa('Ativo (desligado, ninguém mais consegue usar)', 'ativo') : null,
+      h('div', { class: 'small cup-ex', style: { color: 'var(--hi)' } }, exemploCupom(f)),
+      h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+        h('button', { class: 'btn crm-btn', onclick: salvar }, f.id ? 'Salvar' : 'Criar o cupom'),
+        h('button', { class: 'btn2 crm-btn', onclick: function () { C.cupForm = null; render(); } }, 'Cancelar')));
+  }
+  async function abrirCupom(id, manter) {
+    if (C.cupAberto === id && !manter) { C.cupAberto = null; render(); return; }
+    C.cupAberto = id; C.cupUsos = null; render();
+    var r = await sb.rpc('admin_cupom_usos', { _id: id });
+    if (C.cupAberto !== id) return;
+    C.cupUsos = r.error ? { erro: r.error.message } : (r.data || []);
+    render();
+  }
+  function usoEstado(u) {
+    if (u.falhou_em && !u.encerrado_em) return ['Ajustar à mão no Asaas', 'k-atencao'];
+    if (u.encerrado_em) return ['Preço cheio desde ' + data(u.encerrado_em), 'k-pagando'];
+    if (!u.pagos) return [ms(u.criado_em) > Date.now() - 3 * DIA ? 'Esperando o pagamento' : 'Não pagou', 'k-acabou'];
+    return [u.pagamentos ? 'Com desconto (' + u.pagos + ' de ' + u.pagamentos + ')' : 'Com desconto (sempre)', 'k-teste'];
+  }
+  function cupomDetalhe(c) {
+    var U = C.cupUsos;
+    async function acao(nome, args, ok) {
+      var r = await sb.rpc(nome, args);
+      if (r.error) { toast(r.error.message); return false; }
+      if (ok) toast(ok);
+      return true;
+    }
+    return h('div', { class: 'cup-det' },
+      h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+        h('button', { class: 'btn crm-btn', onclick: function () {
+          var t = cupLink(c);
+          (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Link copiado: ' + t); }, function () { window.prompt('Copie o link:', t); });
+        } }, ic('copy', 15), 'Copiar o link'),
+        h('button', { class: 'btn2 crm-btn', onclick: function () { editarCupom(c); } }, 'Editar'),
+        h('button', { class: 'btn2 crm-btn', onclick: async function () {
+          var d = dadosCupom(Object.assign({}, { codigo: c.codigo, descricao: c.descricao || '', tipo: c.tipo, valor: String(c.valor), pagamentos: String(c.pagamentos),
+            planos: c.planos, ciclos: c.ciclos, valido_ate: c.valido_ate ? new Date(c.valido_ate).toISOString().slice(0, 10) : '', max_usos: c.max_usos ? String(c.max_usos) : '',
+            uma_por_banda: c.uma_por_banda, ativo: !c.ativo }));
+          if (c.valido_ate) d.valido_ate = c.valido_ate;
+          if (await acao('admin_cupom_salvar', { _id: c.id, _d: d }, c.ativo ? 'Cupom desativado.' : 'Cupom ativado.')) { await carregarCupons(); render(); }
+        } }, c.ativo ? 'Desativar' : 'Ativar'),
+        !c.pagaram ? h('button', { class: 'btn2 crm-btn', onclick: async function () {
+          if (!window.confirm('Apagar o cupom ' + c.codigo + '?')) return;
+          if (await acao('admin_cupom_apagar', { _id: c.id }, 'Cupom apagado.')) { C.cupAberto = null; await carregarCupons(); render(); }
+        } }, 'Apagar') : null),
+      h('div', { class: 'muted small' }, 'Link para mandar: ', h('span', { class: 'hi' }, cupLink(c))),
+      U === null ? h('div', { class: 'muted small' }, 'Carregando quem usou…')
+        : U.erro ? h('div', { class: 'crm-aviso' }, U.erro)
+        : !U.length ? h('div', { class: 'muted small' }, 'Ninguém usou este cupom ainda.')
+        : h('div', { class: 'cup-usos' }, U.map(function (u) {
+          var e = usoEstado(u);
+          return h('div', { class: 'cup-uso' },
+            h('div', { class: 'grow', style: { minWidth: 0 } },
+              h('button', { class: 'crm-link', onclick: function () { abrirBanda(u.org_id); } }, u.banda),
+              h('div', { class: 'muted small' }, (u.lider || 'Sem líder') + ' · ' + planoNome(u.plano) + ' ' + u.ciclo + ' · ' + reais(u.valor_desconto) + ' em vez de ' + reais(u.valor_cheio) + ' · ' + data(u.criado_em)),
+              u.falhou_em && !u.encerrado_em ? h('div', { class: 'small crm-forte' }, 'No Asaas, abra a assinatura ' + u.subscription_id + ' e mude o valor para ' + reais(u.valor_cheio) + '. Depois toque em "Já ajustei".') : null),
+            h('span', { class: 'crm-sit ' + e[1] }, e[0]),
+            u.falhou_em && !u.encerrado_em ? h('button', { class: 'btn2 crm-btn', onclick: async function () {
+              if (await acao('admin_cupom_ajustado', { _org: u.org_id, _subscription: u.subscription_id }, 'Anotado: preço cheio.')) { await carregarCupons(); abrirCupom(c.id, true); }
+            } }, 'Já ajustei') : null);
+        })));
+  }
+  function cuponsView() {
+    var L = C.cupons;
+    var ajustar = (L || []).reduce(function (a, c) { return a + Number(c.ajustar || 0); }, 0);
+    return [
+      h('div', { class: 'crm-tit' }, h('h2', null, 'Cupons de desconto'),
+        h('span', { class: 'muted small' }, 'para quem assina pelo site · o iPhone e a Google Play não usam cupom'),
+        !C.cupForm ? h('button', { class: 'btn crm-btn', onclick: function () { C.cupForm = novoCupom(); render(); } }, '+ Novo cupom') : null),
+      C.cupErro ? h('div', { class: 'crm-aviso' }, C.cupErro) : null,
+      ajustar ? h('div', { class: 'crm-aviso' }, ajustar + (ajustar === 1 ? ' assinatura terminou' : ' assinaturas terminaram') +
+        ' o desconto, mas o Asaas não aceitou voltar ao preço cheio. Abra o cupom marcado e ajuste à mão.') : null,
+      C.cupForm ? cupomForm() : null,
+      L === undefined || L === null ? h('div', { class: 'crm-esqueleto' }, [1, 2].map(function () { return h('div'); }))
+        : !L.length ? h('div', { class: 'crm-vazio' }, h('div', { class: 'semi hi' }, 'Nenhum cupom ainda'),
+            h('div', { class: 'muted' }, 'Crie um cupom e mande o link para o líder. Ao assinar pelo site, o desconto já aparece.'))
+        : h('div', { class: 'crm-tabela cup-lista' },
+          h('div', { class: 'crm-th' }, h('span', null, 'Cupom'), h('span', null, 'Desconto'), h('span', null, 'Vale para'), h('span', null, 'Usos'), h('span', null, 'Situação')),
+          L.map(function (c) {
+            var sit = !c.ativo ? ['Desativado', 'k-acabou'] : cupVencido(c) ? ['Venceu', 'k-acabou'] : c.max_usos && c.usos >= c.max_usos ? ['Esgotado', 'k-acabou'] : ['Ativo', 'k-pagando'];
+            function abrir() { abrirCupom(c.id); }
+            return [
+              h('div', { class: 'crm-tr crm-click' + (C.cupAberto === c.id ? ' sel' : ''), tabindex: '0', role: 'button', 'aria-expanded': String(C.cupAberto === c.id),
+                onclick: abrir, onkeydown: function (e) { if (e.key === 'Enter') abrir(); } },
+                h('span', { class: 'crm-quem' }, h('span', { class: 'semi hi ell', style: { fontFamily: 'Geist Mono, monospace' } }, c.codigo),
+                  h('span', { class: 'muted small ell' }, c.descricao || 'Criado em ' + data(c.criado_em))),
+                h('span', null, cupTexto(c)),
+                h('span', { class: 'muted small' }, (c.planos || []).map(planoNome).join(', ') + ' · ' + (c.ciclos || []).join(' e ') +
+                  (c.valido_ate ? ' · até ' + data(c.valido_ate) : '') + (c.uma_por_banda ? ' · 1 por banda' : '')),
+                h('span', { class: 'tab' }, h('b', { class: 'hi' }, num(c.usos)), h('span', { class: 'muted' }, c.max_usos ? ' de ' + num(c.max_usos) : ''),
+                  h('span', { class: 'muted small' }, ' · ' + num(c.pagaram) + ' pagaram')),
+                h('span', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, h('span', { class: 'crm-sit ' + sit[1] }, sit[0]),
+                  c.ajustar ? h('span', { class: 'crm-sit k-atencao' }, 'Ajustar') : null)),
+              C.cupAberto === c.id ? cupomDetalhe(c) : null];
+          }))];
   }
 
   // ------------------------------------------------------------------ Mensagens (0062): conversa de cada pessoa com a equipe

@@ -824,7 +824,7 @@
       var fileId = crypto.randomUUID();
       var key = org + '/' + pid + '/stems/' + fileId + '.mp3';
       var hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', it.buf))).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
-      await Nuvem.uploadAudio(sb, { id: fileId, org_id: org, project_id: pid, object_key: key, size_bytes: it.file.size, checksum_sha256: hash, mime: 'audio/mpeg', uploaded_by: S.user.id }, it.blob);
+      await Nuvem.uploadAudio(sb, { id: fileId, org_id: org, project_id: pid, object_key: key, size_bytes: it.file.size, checksum_sha256: hash, mime: 'audio/mpeg', uploaded_by: S.user.id }, it.blob, function (n) { say('A internet oscilou. Tentando de novo ' + it.file.name + ' (' + (n + 1) + 'ª vez)…', j / items.length); });
       made.push(L.must(await sb.from('tracks').insert({ project_id: pid, name: it.file.name.replace(/\.[^.]+$/, '').slice(0, 60), type: 'stem', source_file_id: fileId, sort_order: existing + j }).select('id').single()).id);
       } catch (x) {
         if (!leftover) throw x;
