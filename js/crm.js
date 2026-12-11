@@ -505,6 +505,9 @@
     });
     function papel(p) { var m = (p.bandas || []).find(function (x) { return x.id === b.id; }); return m && m.papel; }
     function fechar() { C.fichaBanda = null; render(); }
+    // Cortesia (0067): pessoas e espaço a mais, por cima do plano. O formulário guarda o que a pessoa digitou entre um render e outro.
+    if (!C.cort || C.cort.id !== b.id) C.cort = { id: b.id, pessoas: String(b.bonus_pessoas || 0), gb: String(Math.round((b.bonus_espaco || 0) / GB * 10) / 10).replace('.', ',') };
+    var cort = C.cort, temCortesia = (b.bonus_pessoas || 0) > 0 || (b.bonus_espaco || 0) > 0;
     var ls = lsLiveComprado(b) ? (b.ls_live_incluso ? 'Incluso no plano ' + planoNome(b.plano) : 'Comprado' + (b.ls_live_ate ? ', vale até ' + data(b.ls_live_ate) : ', sem prazo')) : null;
     return h('div', { class: 'crm-fundo', onclick: function (e) { if (e.target.classList.contains('crm-fundo')) fechar(); } },
       h('aside', { class: 'crm-ficha', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Banda ' + b.nome },
@@ -535,7 +538,31 @@
             b.pago_ate ? dado('Vale até', dataDia(b.pago_ate)) : null,
             dado('Criada', data(b.criada_em) + ' (' + haDias(b.criada_em) + ')'),
             dado('Líder', (b.lider_nome || '—') + (b.lider_email ? '\n' + b.lider_email : '')),
-            dado('Espaço', bytes(b.espaco_usado) + ' de ' + bytes(b.espaco_limite))),
+            dado('Espaço', bytes(b.espaco_usado) + ' de ' + bytes(b.espaco_limite) + (b.bonus_espaco > 0 ? '\n(inclui ' + bytes(b.bonus_espaco) + ' de cortesia)' : '')),
+            dado('Pessoas', num(b.pessoas) + (b.limite_pessoas == null ? (b.bonus_pessoas === undefined ? '' : ' · sem limite') : ' de ' + num(b.limite_pessoas)) + (b.bonus_pessoas > 0 ? '\n(inclui ' + num(b.bonus_pessoas) + ' de cortesia)' : ''))),
+          h('section', { class: 'crm-acomp' }, h('h3', null, 'Cortesia'),
+            h('div', { class: 'muted small crm-largo' }, temCortesia
+              ? 'Esta banda tem ' + [b.bonus_pessoas > 0 ? num(b.bonus_pessoas) + (b.bonus_pessoas === 1 ? ' pessoa' : ' pessoas') + ' a mais' : null,
+                  b.bonus_espaco > 0 ? bytes(b.bonus_espaco) + ' a mais' : null].filter(Boolean).join(' e ') + ', por cima do plano. Continua se o plano mudar ou vencer.'
+              : 'Libere pessoas ou espaço a mais, sem cobrança. Vale por cima de qualquer plano e continua se o plano mudar ou vencer, até você tirar.'),
+            h('label', { class: 'crm-sel' }, h('span', { class: 'muted small' }, 'Pessoas a mais'),
+              h('input', { class: 'crm-in', type: 'number', min: 0, max: 1000, step: 1, inputmode: 'numeric', value: cort.pessoas, oninput: function (e) { cort.pessoas = e.target.value; } })),
+            h('label', { class: 'crm-sel' }, h('span', { class: 'muted small' }, 'Espaço a mais (GB)'),
+              h('input', { class: 'crm-in', type: 'text', inputmode: 'decimal', value: cort.gb, oninput: function (e) { cort.gb = e.target.value; } })),
+            b.limite_pessoas == null && b.bonus_pessoas !== undefined ? h('div', { class: 'muted tiny crm-largo' }, 'O plano ' + planoNome(b.plano) + ' não tem limite de pessoas: as pessoas a mais só contam se a banda mudar de plano.') : null,
+            h('button', { class: 'btn crm-btn', onclick: async function (e) {
+              var pessoas = parseInt(cort.pessoas, 10), gbs = parseFloat(String(cort.gb).replace(',', '.'));
+              if (isNaN(pessoas) || pessoas < 0 || pessoas > 1000) { toast('Pessoas a mais: um número de 0 a 1000.'); return; }
+              if (isNaN(gbs) || gbs < 0 || gbs > 10240) { toast('Espaço a mais: um número de 0 a 10240 GB.'); return; }
+              e.target.disabled = true;
+              var r = await sb.rpc('admin_cortesia', { _org: b.id, _pessoas: pessoas, _gb: gbs });
+              e.target.disabled = false;
+              if (r.error) { toast(/admin_cortesia/.test(r.error.message) ? 'Falta rodar a migração 0067 (cortesia) no Supabase, no SQL Editor.' : r.error.message); return; }
+              var d = r.data || {};
+              b.bonus_pessoas = d.bonus_pessoas; b.bonus_espaco = d.bonus_espaco; b.espaco_limite = d.espaco_limite; b.limite_pessoas = d.limite_pessoas;
+              C.cort = null;
+              toast(pessoas || gbs ? 'Cortesia salva.' : 'Cortesia tirada. A banda volta ao limite do plano.'); render();
+            } }, 'Salvar a cortesia')),
           h('div', { class: 'crm-mini' },
             mini('Pessoas', b.pessoas), mini('Usaram na semana', b.ativos_7), mini('Usaram no mês', b.ativos_30),
             mini('Músicas', b.musicas), mini('Da Biblioteca', b.da_biblioteca), mini('Com multitrack', b.com_multitrack),
