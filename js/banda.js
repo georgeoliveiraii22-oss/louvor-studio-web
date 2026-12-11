@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.43.0', [
+      'Estúdio › Tom e andamento (ícone do velocímetro, no alto): ensaie mais devagar ou em outro tom, só para você. Click, guia, bateria e percussão continuam no tom original.',
+    ]],
     ['1.42.6', [
       'Envio da multitrack mais firme: se a internet oscilar, cada faixa é tentada de novo sozinha, sem perder as que já foram.',
     ]],

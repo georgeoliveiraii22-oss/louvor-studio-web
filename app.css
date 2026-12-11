@@ -438,6 +438,9 @@ svg.i { display: block; flex: none; stroke-width: 2; }
 .studio .top { position: sticky; top: 0; z-index: 10; background: var(--glass-solid); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); padding: calc(2px + var(--safe-t)) 4px 2px; display: flex; align-items: center; }
 .studio .scroll { flex: 1; padding: 12px 12px 150px; display: flex; flex-direction: column; gap: 12px; }
 .display { background: var(--panel); border-radius: var(--r-group); padding: 10px 16px; }
+/* Tom e andamento diferentes do original (estúdio): lembrete amarelo, como no app. */
+.tune-note { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 8px; padding: 8px 12px; border: 0; border-radius: var(--r-group); background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.tune-row { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--panel); border-radius: var(--r-group); }
 .overview { position: relative; height: 96px; background: var(--st-wave); border-radius: 14px; overflow: hidden; touch-action: none; cursor: pointer; }
 .overview canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tracks { display: flex; flex-direction: column; background: var(--panel); border-radius: var(--r-group); overflow: hidden; }

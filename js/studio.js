@@ -100,7 +100,7 @@
     var p = L.project(pid);
     st = { pid: pid, loading: 'Carregando a música…', done: 0, total: 0, error: null, tracks: [], myTake: null, otherTakes: [], edits: {}, markers: [],
       buffers: {}, leads: {}, voices: L.studyVoices.get(pid), mix: L.store.get('mix.' + pid, {}), solo: {}, playing: false, pos: 0, loop: null,
-      nodes: [], vgs: {}, wave: null, tool: 'cursor', sel: null, undo: [], redo: [], split: null, zoom: 0, view0: 0, magnet: L.store.get('estudio_ima', true), grid: null, lyrics: !!(p && p.lyrics) && L.store.get('estudio_letra', window.innerWidth >= 1024), ui: {} };
+      nodes: [], vgs: {}, wave: null, tool: 'cursor', sel: null, undo: [], redo: [], split: null, zoom: 0, view0: 0, magnet: L.store.get('estudio_ima', true), grid: null, tune: L.store.get('tom.' + pid, null), lyrics: !!(p && p.lyrics) && L.store.get('estudio_letra', window.innerWidth >= 1024), ui: {} };
     var mine = st;
     try {
       var r = await Promise.all([
@@ -150,6 +150,122 @@
     if (!st.master) { st.master = ctx.createGain(); st.master.connect(ctx.destination); }
     return st.master;
   }
+
+  // ------------------------------------------------------------------ Tom e andamento (só para ensaiar)
+  // Andamento = velocidade de cada faixa (playbackRate), que também muda o tom. O tom é acertado por um processador
+  // (Signalsmith Stretch, o mesmo do app Android) em duas linhas: a das faixas com tom (sobe/desce o que a pessoa
+  // escolheu) e a das que não mudam de tom (click, guia, bateria, percussão: só desfaz o que a velocidade mudou).
+  // Os dois processadores são iguais, então o atraso deles é o mesmo e as faixas continuam juntas.
+  var SEM_TOM = [['click', ['click', 'clique', 'metron', 'met ']], ['guia', ['guia', 'guide', 'cue', 'contagem', 'count']],
+    ['bateria', ['bateria', 'drum', 'bat ', 'kick', 'bumbo', 'snare', 'caixa', 'tom', 'prato', 'overhead', 'loop']],
+    ['percussao', ['perc', 'shaker', 'pandeiro', 'conga']], ['baixo', ['baixo', 'bass', 'bx']],
+    ['teclas', ['tecl', 'key', 'piano', 'pad', 'synth', 'sint', 'organ', 'orgao', 'rhodes', 'string', 'cordas']],
+    ['guitarras', ['guit', 'gtr', 'violao', 'acoustic', 'ag ', 'eg ']], ['vozes', ['voz', 'vox', 'vocal', 'back', 'bv', 'coro', 'choir']]];
+  /** Tipo da faixa pelo nome (as mesmas palavras do Android, LiveRules.tipoDaFaixa, e do LS Live). */
+  L.tipoDaFaixa = function (nome) {
+    var n = ' ' + String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() + ' ';
+    for (var i = 0; i < SEM_TOM.length; i++) if (SEM_TOM[i][1].some(function (c) { return n.indexOf(c) >= 0; })) return SEM_TOM[i][0];
+    return 'outros';
+  };
+  /** Faixas que não mudam de tom: click, guia, bateria e percussão (o andamento muda igual). */
+  L.semTom = function (nome) { return ['click', 'guia', 'bateria', 'percussao'].indexOf(L.tipoDaFaixa(nome)) >= 0; };
+
+  var KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], KEYS_B = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+  function keyParse(k) {
+    var m = /^\s*([A-Ga-g])([#b\u266f\u266d]?)\s*(m|min|menor)?\s*$/.exec(k || '');
+    if (!m) return null;
+    var n = KEYS.indexOf(m[1].toUpperCase()) + (m[2] === '#' || m[2] === '\u266f' ? 1 : m[2] ? -1 : 0);
+    return { n: ((n % 12) + 12) % 12, minor: !!m[3] };
+  }
+  /** Semitons do caminho mais curto de um tom a outro (-6..+6), como o KeyMath do Android. */
+  L.keySemitones = function (from, to) {
+    var a = keyParse(from), b = keyParse(to);
+    if (!a || !b) return null;
+    var d = ((b.n - a.n) % 12 + 12) % 12;
+    return d > 6 ? d - 12 : d;
+  };
+  L.keyTranspose = function (key, st) {
+    var k = keyParse(key);
+    if (!k) return null;
+    var flats = /[b\u266d]/.test(key) || (key.trim()[0].toUpperCase() === 'F' && key.indexOf('#') < 0);
+    var n = ((k.n + st) % 12 + 12) % 12;
+    return (flats ? KEYS_B : KEYS)[n] + (k.minor ? 'm' : '');
+  };
+
+  function tuneOf() { return st.tune || { rate: 1, semis: 0 }; }
+  function rateOf() { return tuneOf().rate; }
+  function tuned() { var t = tuneOf(); return Math.abs(t.rate - 1) > 0.001 || t.semis !== 0; }
+
+  var fx = null;   // { ctx, p, k, lat }: os dois processadores (um por AudioContext)
+  var fxLoading = null;
+  function loadStretch() {
+    if (window.SignalsmithStretch) return Promise.resolve();
+    if (!fxLoading) fxLoading = new Promise(function (res, rej) {
+      var sc = document.createElement('script');
+      sc.src = 'vendor/signalsmith-stretch.js';
+      sc.onload = function () { res(); };
+      sc.onerror = function () { fxLoading = null; rej(new Error('Não deu para carregar o ajuste de tom. Confira a internet e tente de novo.')); };
+      document.head.appendChild(sc);
+    });
+    return fxLoading;
+  }
+  async function ensureFx() {
+    audioCtx();
+    if (fx && fx.ctx === ctx) return fx;
+    await loadStretch();
+    // O processador roda numa "worklet" carregada do próprio site (o padrão seria um blob:, que a segurança do site não deixa).
+    window.SignalsmithStretch.moduleUrl = new URL('vendor/signalsmith-stretch.js', location.href).href;
+    var a = await window.SignalsmithStretch(ctx), b = await window.SignalsmithStretch(ctx);
+    fx = { ctx: ctx, p: a, k: b, lat: 0, on: false };
+    try { fx.lat = Number(await a.latency()) || 0; } catch (e) { fx.lat = 0; }
+    return fx;
+  }
+  function buses() {
+    if (!st.busP) { st.busP = ctx.createGain(); st.busK = ctx.createGain(); st.routed = null; }
+    var want = tuned() && fx && fx.ctx === ctx ? 'fx' : 'direto';
+    if (st.routed !== want) {
+      try { st.busP.disconnect(); st.busK.disconnect(); } catch (e) { /* nada ligado */ }
+      if (want === 'fx') {
+        st.busP.connect(fx.p); st.busK.connect(fx.k);
+        try { fx.p.disconnect(); fx.k.disconnect(); } catch (e) { /* nada ligado */ }
+        fx.p.connect(master()); fx.k.connect(master());
+      } else {
+        st.busP.connect(master()); st.busK.connect(master());
+      }
+      st.routed = want;
+    }
+    if (fx && fx.ctx === ctx) {
+      var t = tuneOf(), speed = 12 * Math.log2(t.rate);
+      if (want === 'fx') {
+        fx.p.schedule({ active: true, semitones: t.semis - speed });
+        fx.k.schedule({ active: true, semitones: -speed });
+        fx.on = true;
+      } else if (fx.on) {
+        fx.p.schedule({ active: false }); fx.k.schedule({ active: false });   // parado não gasta bateria
+        fx.on = false;
+      }
+    }
+    return st.busP;
+  }
+  /** Atraso do processador (o cursor anda junto com o som). */
+  function fxLatency() { return st.routed === 'fx' && fx ? fx.lat : 0; }
+
+  /** Muda o tom e o andamento desta música (fica guardado neste aparelho). */
+  var tuneRefresh = null;   // a janela de tom aberta (atualiza quando o ajuste fica pronto)
+  function setTune(rate, semis) {
+    rate = Math.round(Math.max(0.5, Math.min(1.25, rate)) * 20) / 20;
+    semis = Math.max(-6, Math.min(6, Math.round(semis)));
+    st.tune = { rate: rate, semis: semis };
+    L.store.set('tom.' + st.pid, rate === 1 && semis === 0 ? null : st.tune);
+    var apply = function () { buses(); restartIfPlaying(); L.render(); };
+    if (!tuned() || (fx && fx.ctx === ctx)) { if (ctx) apply(); else L.render(); return; }
+    st.tuneBusy = true; L.render();
+    ensureFx().then(apply).catch(function (e) {
+      st.tune = { rate: 1, semis: 0 };
+      L.toast(L.errorText(e));
+    }).finally(function () { if (st) { st.tuneBusy = false; L.render(); if (tuneRefresh) tuneRefresh(); } });
+  }
+  L.studioTune = { set: function (r, s2) { setTune(r, s2); }, get: function () { return tuneOf(); } };
   function anySolo() { return Object.keys(st.solo).some(function (k) { return st.solo[k]; }); }
   function volOf(key) { var v = st.mix[key]; return v === undefined ? 100 : v; }
   function mutedOf(key) { return !!(st.mix['m:' + key]); }
@@ -171,13 +287,16 @@
     if (!plan) return;
     var src = ctx.createBufferSource();
     src.buffer = buf;
+    var rate = rateOf();
+    src.playbackRate.value = rate;
     var g = ctx.createGain(), vg = ctx.createGain();
     vg.gain.value = liveGain(tg.key);
-    src.connect(g); g.connect(vg); vg.connect(master());
+    // Click, guia, bateria e percussão: linha sem mudança de tom.
+    src.connect(g); g.connect(vg); vg.connect(tg.kind === 'track' && L.semTom(tg.label) ? st.busK : st.busP);
     st.vgs[tg.key] = vg;
     var baseGain = tg.kind === 'track' ? (Number(tg.row.gain) || 1) : 1;
     var fi = e.fade_in_ms / 1000, fo = e.fade_out_ms / 1000, fullEnd = r.end;
-    function at(t) { return when + (t - P); }
+    function at(t) { return when + (t - P) / rate; }
     function env(t) { return baseGain * M.envelopeAt(t, r.start, fullEnd, e.gain_db, fi, fo); }
     var t1 = Math.max(P, plan.regionStart);
     g.gain.setValueAtTime(env(t1), at(t1));
@@ -193,7 +312,7 @@
       g.gain.setValueAtTime(0, at(w[1]));
       g.gain.linearRampToValueAtTime(env(w[1]), at(w[1]) + 0.006);
     });
-    src.start(when + plan.startDelay, plan.bufferOffset, plan.duration);
+    src.start(when + plan.startDelay / rate, plan.bufferOffset, plan.duration);
     st.nodes.push(src);
   }
 
@@ -213,6 +332,15 @@
   function play() {
     audioCtx();
     if (ctx.state === 'suspended') ctx.resume();
+    // Tom ou andamento guardados: o processador de tom precisa estar pronto, senão o andamento mudaria o tom junto.
+    if (tuned() && !(fx && fx.ctx === ctx)) {
+      if (st.tuneBusy) return;
+      var mine = st;
+      st.tuneBusy = true; L.render();
+      ensureFx().then(function () { if (st === mine) { st.tuneBusy = false; play(); L.render(); } })
+        .catch(function (e) { if (st === mine) { st.tuneBusy = false; st.tune = null; L.toast(L.errorText(e)); L.render(); } });
+      return;
+    }
     stopNodes();
     var end = sessionEnd();
     var until = st.loop ? st.loop.b : end;
@@ -220,6 +348,7 @@
     if (st.loop && (P < st.loop.a || P >= st.loop.b)) P = st.loop.a;
     if (P >= until) P = 0;
     var when = ctx.currentTime + 0.08;
+    buses();
     targets().forEach(function (t) { scheduleOne(t, P, when, until); });
     st.playing = true; st.free = false; st.t0 = when; st.pos0 = P; st.pos = P;
     keepAwake(true);
@@ -237,7 +366,7 @@
 
   function tick() {
     if (!st || !st.playing) return;
-    st.pos = Math.max(st.pos0, st.pos0 + (ctx.currentTime - st.t0));
+    st.pos = Math.max(st.pos0, st.pos0 + (ctx.currentTime - st.t0 - fxLatency()) * rateOf());
     if (st.loop && st.pos >= st.loop.b) { st.pos = st.loop.a; play(); return; }
     if (st.pos >= sessionEnd()) { pause(); st.pos = 0; L.render(); return; }
     paintPosition();
@@ -1369,6 +1498,7 @@
       L.perm.edit() ? U.iconBtn('Inbox', 'Vozes recebidas', function () { if (st.reviewOpen) fecharRevisao(); else abrirRevisao(); },
         { color: st.reviewOpen ? 'var(--accent-text)' : null, badge: pendentes().length || null }) : null,
       U.iconBtn('Users', 'Vozes para estudar', voicesSheet, { color: st.voices.length ? 'var(--accent-text)' : null, badge: st.voices.length || null }),
+      U.iconBtn('Gauge', 'Tom e andamento', tuneSheet, { color: st.tune && tuned() ? 'var(--accent-text)' : null }),
       U.iconBtn('CircleHelp', 'Como usar', helpDialog));
     var root = h('div', { class: 'studio' }, top);
     var body = h('div', { class: 'scroll' });
@@ -1402,6 +1532,8 @@
       h('div', { style: { width: '1px', alignSelf: 'stretch', background: 'var(--line)' } }),
       h('div', { class: 'col grow', style: { gap: '2px', minWidth: 0 } }, h('div', { class: 'row', style: { gap: '6px' } }, u.secDot, u.secName),
         h('span', { class: 'tiny', style: { letterSpacing: '1px', color: st.loop ? 'var(--accent-text)' : 'var(--muted)' } }, st.loop ? 'REPETINDO · ' + st.loop.name.toUpperCase() : 'PARTE'))));
+    // Tom ou andamento diferente do original: um lembrete à vista (toque abre o ajuste).
+    if (st.tune && tuned()) body.appendChild(h('button', { class: 'tune-note', onclick: tuneSheet }, ic('Gauge', 16), h('span', { class: 'grow' }, tuneText()), h('span', { class: 'semi' }, 'Mudar')));
 
     // Ferramentas (como numa DAW), em cima das partes.
     selTarget();
@@ -1510,6 +1642,39 @@
     if (/tecl|key|piano|synth|pad|org/.test(n)) return 'Piano';
     if (/voz|vox|vocal|coro|choir|bv/.test(n)) return 'Mic';
     return 'AudioLines';
+  }
+
+  function tuneText() {
+    var t = tuneOf(), p = L.project(st.pid), k = p && p.musical_key;
+    var parts = [];
+    if (t.semis) parts.push('Tom ' + (t.semis > 0 ? '+' : '') + t.semis + (k && L.keyTranspose(k, t.semis) ? ' (' + L.keyTranspose(k, t.semis) + ')' : ''));
+    if (Math.abs(t.rate - 1) > 0.001) parts.push('Andamento ' + Math.round(t.rate * 100) + '%' + (p && p.bpm ? ' (' + Math.round(p.bpm * t.rate) + ' BPM)' : ''));
+    return parts.join(' · ') + ' · só para você ensaiar';
+  }
+
+  /** Tom e andamento para ensaiar (como no app: andamento 50–125% de 5 em 5, tom −6…+6). */
+  function tuneSheet() {
+    var p = L.project(st.pid);
+    var band = p ? L.keySemitones(p.musical_key, p.band_key) : null;
+    function stepper(label, value, minus, plus, canMinus, canPlus) {
+      return h('div', { class: 'tune-row' }, h('div', { class: 'grow' }, h('div', { class: 'muted small' }, label), h('div', { class: 'hi semi', style: { fontSize: '20px' } }, value)),
+        U.iconBtn('Minus', 'Menos', minus, { disabled: !canMinus || st.tuneBusy }), U.iconBtn('Plus', 'Mais', plus, { disabled: !canPlus || st.tuneBusy }));
+    }
+    var sheet = L.sheet(function () {
+      var t = tuneOf(), k = p && p.musical_key;
+      var keyName = k ? L.keyTranspose(k, t.semis) : null;
+      return [h('div', { class: 'row' }, ic('Gauge', 20, 'accent'), h('div', { class: 'hi bold', style: { fontSize: '19px' } }, 'Tom e andamento')),
+        U.body('Só para você ensaiar: a banda e as gravações não mudam. Click, guia, bateria e percussão ficam no tom original; o andamento muda para todas as faixas.', 'var(--muted)', 13),
+        stepper('Andamento', Math.round(t.rate * 100) + '%' + (p && p.bpm ? ' · ' + Math.round(p.bpm * t.rate) + ' BPM' : ''),
+          function () { setTune(t.rate - 0.05, t.semis); sheet.refresh(); }, function () { setTune(t.rate + 0.05, t.semis); sheet.refresh(); }, t.rate > 0.5 + 1e-6, t.rate < 1.25 - 1e-6),
+        stepper('Tom', (t.semis > 0 ? '+' : '') + t.semis + (t.semis ? (Math.abs(t.semis) === 1 ? ' semitom' : ' semitons') : ' (original)') + (keyName ? ' · ' + keyName : ''),
+          function () { setTune(t.rate, t.semis - 1); sheet.refresh(); }, function () { setTune(t.rate, t.semis + 1); sheet.refresh(); }, t.semis > -6, t.semis < 6),
+        st.tuneBusy ? h('div', { class: 'row muted small', style: { gap: '8px' } }, h('div', { class: 'spinner', style: { width: '16px', height: '16px' } }), 'Preparando o ajuste de tom…') : null,
+        h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+          band ? U.btn2('Tom da banda (' + p.band_key + ')', 'Music', function () { setTune(t.rate, band); sheet.refresh(); }, { disabled: st.tuneBusy || t.semis === band }) : null,
+          U.btn2('Voltar ao original', 'RotateCcw', function () { setTune(1, 0); sheet.refresh(); }, { disabled: st.tuneBusy || !tuned() }))];
+    }, { onClose: function () { tuneRefresh = null; } });
+    tuneRefresh = sheet.refresh;
   }
 
   function voicesSheet() {
