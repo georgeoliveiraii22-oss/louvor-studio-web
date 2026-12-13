@@ -1,7 +1,7 @@
 // Louvor Studio (web) — guarda o app no celular para abrir rápido.
 // Arquivos do site: busca a versão nova na internet e, sem internet, usa a guardada.
 // Bibliotecas com versão fixa (CDN): usa a guardada. Dados e áudio da banda nunca ficam aqui.
-var CACHE = 'louvor-web-v131';
+var CACHE = 'louvor-web-v132';
 
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
@@ -15,6 +15,7 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   if (req.headers.has('range')) return;     // vídeo e áudio pedem pedaços do arquivo: o navegador resolve direto com a rede
   var url = new URL(req.url);
+  if (/\.(mp4|webm)$/i.test(url.pathname)) return;   // vídeos (tutoriais): grandes demais para guardar aqui
   if (url.origin === self.location.origin) {
     // Sempre pergunta ao servidor se há versão nova (sem usar a cópia velha do navegador); sem internet, usa a guardada.
     e.respondWith(fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' })).then(function (res) {

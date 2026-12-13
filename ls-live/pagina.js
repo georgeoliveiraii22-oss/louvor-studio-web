@@ -3,7 +3,7 @@
 // e preencha VIDEO.src abaixo. Um link do YouTube também serve (VIDEO.youtube = 'id do vídeo').
 (function () {
   'use strict';
-  var VIDEO = { src: '', capa: '', youtube: '' };
+  var VIDEO = { src: '../video/tutoriais/ls-live.mp4', capa: '../video/tutoriais/ls-live.jpg', youtube: '' };
 
   document.addEventListener('DOMContentLoaded', function () {
     var sec = document.getElementById('video');

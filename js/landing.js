@@ -28,31 +28,10 @@
   // Computador: a janela do navegador, com o endereço do site.
   function win(src, alt, o) {
     return dev(h('div', { class: 'screenwin' },
-      h('div', { class: 'winbar', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('span', { class: 'url' }, ic('Lock', 12), 'louvorstudio · no navegador')),
+      h('div', { class: 'winbar', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('span', { class: 'url' }, ic('Lock', 12), (o && o.url) || 'louvorstudio · no navegador')),
       h('img', { src: src, alt: alt, loading: 'lazy', width: '1440', height: '900' })), Object.assign({ cls: 'winwrap' }, o || {}));
   }
 
-  // Vídeo de apresentação: quando existir, coloque o arquivo em video/apresentacao.mp4 (ou um link do YouTube) aqui.
-  var VIDEO = { src: 'video/apresentacao.mp4', poster: 'video/apresentacao.jpg' };
-
-  function videoBlock() {
-    var yt = /(?:youtu\.be\/|[?&]v=|\/embed\/)([A-Za-z0-9_-]{11})/.exec(VIDEO.src || '');
-    var frame;
-    if (yt) {
-      frame = h('iframe', { src: 'https://www.youtube-nocookie.com/embed/' + yt[1] + '?rel=0', title: 'Vídeo: como o Louvor Studio funciona', allow: 'encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, loading: 'lazy' });
-    } else if (VIDEO.src) {
-      frame = h('video', { src: VIDEO.src, poster: VIDEO.poster, controls: true, preload: 'metadata', playsinline: true });
-    } else {
-      // Ainda sem vídeo: o espaço já fica no lugar, com o aviso de que chega em breve.
-      frame = h('div', { class: 'vsoon', role: 'img', 'aria-label': 'Vídeo de apresentação: em breve' },
-        h('img', { src: VIDEO.poster, alt: '', loading: 'lazy' }),
-        h('div', { class: 'vsoon-in' }, h('span', { class: 'vplay' }, ic('Play', 30)), h('b', null, 'Vídeo de apresentação'), h('span', null, 'Em breve: o Louvor Studio em um minuto.')));
-    }
-    return h('section', { class: 'video', id: 'video' }, h('div', { class: 'wrap' },
-      h('div', { class: 'vhead' }, h('h2', null, 'Veja como funciona'),
-        h('p', null, 'Um minuto para entender o Louvor Studio: da escala ao ensaio da sua parte.')),
-      h('div', { class: 'vframe' }, frame)));
-  }
   // A semana de uma banda = uma multitrack: cada pessoa é uma faixa colorida, o cursor do estúdio anda
   // pela semana conforme a página rola, cada momento acende quando o cursor passa e, no domingo, todas as
   // faixas se juntam no culto. São situações do dia a dia, não depoimentos (o usuário escolheu não inventar avaliações).
@@ -178,13 +157,9 @@
 
   // ------------------------------------------------------------------ Primeira dobra: imagem em loop no fundo e o texto muda junto com ela
   // O título que o Google e os leitores de tela veem é um só (o slogan, escondido na tela); o que troca é só o texto visível.
-  var HERO_SCENES = [
-    { h: 'O ensaio da sua banda, em qualquer lugar.', p: 'Escalas, repertório, multitrack e a conversa da banda num lugar só. Cada um ensaia em casa e chega no culto sabendo a música.', ms: 6000 },
-    { v: 'banda', h: 'Cada um chega no ensaio sabendo a música.', p: 'Estude a sua parte em casa, com a multitrack da banda. No ensaio, o tempo é para tocar junto.', ms: 6000 },
-    { v: 'fpv', h: 'Da escala ao ensaio, sem sair do app.', p: 'O líder publica a escala, você confirma com um toque e abre a música no estúdio, já no tom do dia.', ms: 9600 },
-    { v: 'cozinha', h: 'Ensaie enquanto a vida acontece.', p: 'Fone no ouvido e o estúdio no celular. Cada instrumento separado, onde você estiver.', ms: 6000 },
-    { v: 'violao', h: 'Estude a sua parte, do seu jeito.', p: 'Silencie o seu instrumento, repita o refrão e toque junto. No celular e no navegador, com a mesma conta.', ms: 6000 }
-  ];
+  // Abertura parada (13/12/2026, pedido do usuário): uma foto só, a banda ensaiando junta (quadro do antigo vídeo "banda").
+  var HERO = { h: 'Da escala ao palco, com a banda toda pronta.',
+    p: 'Organize as escalas, ensaie em casa com a multitrack e toque ao vivo no culto com o LS Live. Tudo num lugar só, no celular e no computador.' };
   function heroWords(el, text) {
     el.textContent = '';
     text.split(' ').forEach(function (w, k, a) {
@@ -194,87 +169,41 @@
   }
   function heroBox() {
     var box = h('div', { class: 'hlbox in', 'aria-hidden': 'true' }, h('div', { class: 'hl' }), h('p', { class: 'sub' }));
-    heroWords(box.firstChild, HERO_SCENES[0].h); heroWords(box.lastChild, HERO_SCENES[0].p);
+    heroWords(box.firstChild, HERO.h); heroWords(box.lastChild, HERO.p);
     return box;
-  }
-  function heroLoop(hero) {
-    var conn = navigator.connection || {};
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || conn.saveData || /^(slow-2g|2g|3g)$/.test(conn.effectiveType || '')) return;   // fica a primeira cena, parada
-    var bg = hero.querySelector('.herobg'), box = hero.querySelector('.hlbox'), hl = box.firstChild, sub = box.lastChild, dotsEl = hero.querySelector('.herodots');
-    var vids = {}, i = 0, timer = null, running = false, visible = true;
-    function vid(name) {
-      if (vids[name]) return vids[name];
-      var v = document.createElement('video');
-      v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.tabIndex = -1; v.setAttribute('aria-hidden', 'true');
-      v.src = 'video/hero/' + name + '.mp4'; bg.appendChild(v); vids[name] = v; return v;
-    }
-    function ready(sc) { return !sc.v || (vids[sc.v] && vids[sc.v].readyState >= 3); }
-    function setText(sc) {
-      box.classList.remove('in'); box.classList.add('out');
-      setTimeout(function () { heroWords(hl, sc.h); heroWords(sub, sc.p); box.classList.remove('out'); void box.offsetWidth; box.classList.add('in'); }, 190);   // sai rápido, entra com calma
-    }
-    function show(n) {
-      var sc = HERO_SCENES[n]; i = n;
-      var bs = dotsEl.querySelectorAll('b');
-      [].forEach.call(bs, function (d, k) { d.className = k < n ? 'done' : ''; d.parentNode.setAttribute('aria-current', k === n ? 'true' : 'false'); });
-      void dotsEl.offsetWidth;
-      bs[n].style.setProperty('--d', sc.ms + 'ms'); bs[n].className = 'on';
-      [].forEach.call(bg.querySelectorAll('video'), function (v) { v.classList.remove('on'); v.pause(); });
-      if (sc.v) { var v = vid(sc.v); try { v.currentTime = 0; } catch (e) { /* ainda carregando */ } var p = v.play(); if (p && p.catch) p.catch(function () {}); v.classList.add('on'); }
-      hero.classList.toggle('media', !!sc.v);
-      setText(sc);
-      var nx = HERO_SCENES[(n + 1) % HERO_SCENES.length]; if (nx.v) vid(nx.v);      // já vai baixando a próxima
-      schedule(sc.ms);
-    }
-    function schedule(ms) { clearTimeout(timer); timer = setTimeout(next, ms); }
-    function next(tries) {
-      if (!hero.isConnected) { running = false; return; }                // saiu da página de entrada
-      var n = (i + 1) % HERO_SCENES.length;
-      if (!ready(HERO_SCENES[n])) { if ((tries || 0) < 4) { timer = setTimeout(function () { next((tries || 0) + 1); }, 800); return; } n = 0; }   // vídeo não chegou: volta ao app
-      show(n);
-    }
-    function pause() { clearTimeout(timer); [].forEach.call(bg.querySelectorAll('video'), function (v) { v.pause(); }); }
-    function resume() { if (running && visible && !document.hidden) { var sc = HERO_SCENES[i]; if (sc.v) { var p = vids[sc.v].play(); if (p && p.catch) p.catch(function () {}); } schedule(sc.ms); } }
-    if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { visible = es[0].isIntersecting; visible ? resume() : pause(); }, { threshold: 0.15 }).observe(hero);
-    document.addEventListener('visibilitychange', function () { if (!hero.isConnected) return; document.hidden ? pause() : resume(); });
-    function start() {
-      if (!hero.isConnected) return;
-      running = true; dotsEl.hidden = false; vid(HERO_SCENES[1].v);
-      var b0 = dotsEl.querySelector('b'); b0.className = 'on'; b0.style.setProperty('--d', HERO_SCENES[0].ms + 'ms');
-      schedule(HERO_SCENES[0].ms);
-    }
-    // Tocar num tracinho leva direto àquela cena (e o tempo dela recomeça dali)
-    dotsEl.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b || !running) return;
-      var k = +b.getAttribute('data-k'); if (k !== i) show(k); else schedule(HERO_SCENES[k].ms);
-    });
-    var go = function () { setTimeout(start, 2500); };      // espera a primeira pintura: o loop não disputa a largada com o resto da página
-    document.readyState === 'complete' ? go() : window.addEventListener('load', go, { once: true });
   }
 
   function point(icon, text) { return h('li', null, ic(icon, 20), h('span', null, text)); }
+  /** Cabeça de cada capítulo da página (Organizar, Ensaiar, Ao vivo). */
+  function chap(n, nome, titulo, texto) {
+    return h('header', { class: 'chap' }, h('span', { class: 'chapn' }, n + ' · ' + nome), h('h2', null, titulo), h('p', null, texto));
+  }
+  /** Um dos três cartões logo abaixo da abertura: leva ao capítulo dele. */
+  function trioCard(n, icon, titulo, texto, alvo, selo) {
+    return h('a', { class: 'triocard' + (alvo === 'aovivo' ? ' live' : ''), href: '#' + alvo, onclick: function (e) { e.preventDefault(); jump(alvo); } },
+      h('span', { class: 'trion' }, ic(icon, 22)),
+      h('span', { class: 'triot' }, h('b', null, titulo), selo ? h('span', { class: 'triosel' }, selo) : null),
+      h('span', { class: 'triox' }, texto),
+      h('span', { class: 'triogo' }, 'Ver como', ic('ArrowDown', 16)));
+  }
 
   A.landing = function () {
     var top = h('header', { class: 'site-top' }, h('div', { class: 'wrap' },
       h('span', { class: 'logo' }, ic('AudioLines', 20)), h('span', { class: 'brand' }, 'Louvor Studio'),
       h('nav', { 'aria-label': 'Seções' },
-        h('a', { href: '#video', onclick: function (e) { e.preventDefault(); jump('video'); } }, 'Vídeo'),
-        h('a', { href: '#recursos', onclick: function (e) { e.preventDefault(); jump('recursos'); } }, 'Recursos'),
-        h('a', { href: '#como', onclick: function (e) { e.preventDefault(); jump('como'); } }, 'Como começar'),
-        h('a', { href: '#planos', onclick: function (e) { e.preventDefault(); jump('planos'); } }, 'Planos'),
-        h('a', { href: '#perguntas', onclick: function (e) { e.preventDefault(); jump('perguntas'); } }, 'Perguntas'),
-        h('a', { href: 'blog/' }, 'Blog')),
+        [['organizar', 'Organizar'], ['ensaiar', 'Ensaiar'], ['aovivo', 'Ao vivo'], ['tutoriais', 'Tutoriais'], ['planos', 'Planos']].map(function (x) {
+          return h('a', { href: '#' + x[0], onclick: function (e) { e.preventDefault(); jump(x[0]); } }, x[1]);
+        })),
       h('span', { class: 'sp' }),
       h('button', { class: 'textbtn', onclick: function () { goEntry('entrar'); } }, 'Entrar'),
       h('button', { class: 'btn cta', onclick: function () { goEntry('criar'); } }, 'Criar minha conta')));
 
-    var dotsEl = h('div', { class: 'herodots', role: 'group', 'aria-label': 'Cenas da abertura', hidden: true }, HERO_SCENES.map(function (sc, k) {
-      return h('button', { type: 'button', 'data-k': String(k), 'aria-label': 'Cena ' + (k + 1) + ': ' + sc.h }, h('b'));
-    }));
-    var hero = h('section', { class: 'hero stagehero' }, h('div', { class: 'herobg', 'aria-hidden': 'true' }, h('img', { class: 'heroapp', src: 'img/desk-inicio.webp?v=2', alt: '' })), h('div', { class: 'heroshade', 'aria-hidden': 'true' }), h('div', { class: 'wrap hero-in' },
+    var hero = h('section', { class: 'hero stagehero media' }, h('div', { class: 'herobg', 'aria-hidden': 'true' },
+      h('img', { class: 'herophoto', src: 'img/hero-banda.webp', srcset: 'img/hero-banda-960.webp 960w, img/hero-banda.webp 1920w', sizes: '100vw',
+        width: '1920', height: '1080', alt: '', fetchpriority: 'high' })), h('div', { class: 'heroshade', 'aria-hidden': 'true' }), h('div', { class: 'wrap hero-in' },
       h('div', { class: 'herocopy' },
-        h('h1', { class: 'sr' }, HERO_SCENES[0].h),
-        h('p', { class: 'sr' }, HERO_SCENES[0].p),
+        h('h1', { class: 'sr' }, HERO.h),
+        h('p', { class: 'sr' }, HERO.p),
         (function () { var b = heroBox(); b.classList.add('rise', 'd1'); return b; })(),
         h('div', { class: 'ctas rise d3' },
           U.btn('Criar minha conta', 'UserPlus', function () { goEntry('criar'); }),
@@ -289,24 +218,21 @@
           win('img/desk-inicio.webp?v=2', 'O Louvor Studio no computador: a próxima escala, o que fazer e o mural da banda.',
             { pose: { rx: 5, ry: -14 }, from: { y: 46, rx: 5, ry: -14 }, depth: 24, delay: 0.1 }),
           phone('img/cel-inicio.webp?v=2', 'O Louvor Studio no celular: o passe da próxima escala, com Confirmar e Não posso.',
-            { cls: 'herophone', pose: { z: 60, rx: 3, ry: 18, rz: -4 }, from: { y: 90, z: 60, rx: 3, ry: 18, rz: -4 }, depth: 70, delay: 0.35 })))),
-      h('div', { class: 'wrap herodots-wrap' }, dotsEl));
-    heroLoop(hero);
+            { cls: 'herophone', pose: { z: 60, rx: 3, ry: 18, rz: -4 }, from: { y: 90, z: 60, rx: 3, ry: 18, rz: -4 }, depth: 70, delay: 0.35 })))));
 
-    var demo = h('section', { class: 'demo', id: 'ouvir' }, h('div', { class: 'wrap' },
-      h('h2', null, 'Ouça cada instrumento separado.'),
-      h('p', { class: 'note2' }, 'Toque no botão: é um trecho de uma música de verdade, com as faixas separadas. Silencie, deixe só um instrumento, mude o volume e repita uma parte, como no estúdio do app.'),
-      mixer(),
-      h('p', { class: 'credit' }, 'Trecho de “Lá Vou Eu”, do Discopraise.')));
+    // Estrutura de 13/12/2026 (Proposta 2, aprovada): a página segue o caminho da banda, organizar › ensaiar › tocar ao vivo.
+    var trio = h('section', { class: 'trio', 'aria-label': 'O que o Louvor Studio faz' }, h('div', { class: 'wrap' },
+      h('div', { class: 'triogrid' },
+        trioCard('1', 'CalendarCheck', 'Organizar a banda', 'Escalas do mês, repertório e a conversa da banda. Cada um confirma com um toque.', 'organizar'),
+        trioCard('2', 'Headphones', 'Ensaiar em casa', 'A multitrack com cada instrumento separado, as partes da música e as vozes de quem já gravou.', 'ensaiar'),
+        trioCard('3', 'MonitorPlay', 'Tocar ao vivo', 'LS Live no REAPER: a escala monta sozinha e cada parte da música vira um botão no culto.', 'aovivo', 'Novo'))));
 
-    var feats = h('section', { class: 'feats', id: 'recursos' }, h('div', { class: 'wrap', style: { display: 'flex', flexDirection: 'column', gap: 'inherit' } },
-      feat('Ensaie com a banda inteira, em casa.',
-        'O líder sobe a multitrack e cada um ensaia com as faixas separadas, no tom e no tempo da banda.',
-        [point('SlidersVertical', 'Volume, mudo e solo em cada faixa.'), point('Repeat', 'Pule para o refrão e repita só aquela parte.'), point('FileText', 'A letra acompanha a parte que está tocando.')],
-        h('div', { class: 'pic wide' }, win('img/desk-estudio.webp?v=2', 'O estúdio no computador: faixas com volume, mudo e solo, as partes da música e a letra ao lado.',
-          { pose: { rx: 4, ry: -12 }, from: { y: 60, rx: 4, ry: -12 }, depth: 30 }),
-          phone('img/cel-estudio.webp', 'O estúdio no celular: cada faixa com a sua onda, mudo e solo, e o Tocar e o Gravar embaixo.',
-            { cls: 'picphone', pose: { z: 40, rx: 2, ry: 14, rz: -3 }, from: { y: 80, z: 40, rx: 2, ry: 14, rz: -3 }, depth: 60, delay: 0.25 }))),
+    var organizar = h('section', { class: 'feats', id: 'organizar' }, h('div', { class: 'wrap', style: { display: 'flex', flexDirection: 'column', gap: 'inherit' } },
+      chap('1', 'Organizar', 'A banda organizada num lugar só.', 'Escalas, repertório e conversa juntos. O líder monta, cada um confirma e ninguém procura recado perdido no grupo.'),
+      feat('Escalas sem confusão.',
+        'Quem toca em cada culto, as músicas e a hora. Cada um confirma com um toque, pede troca ou avisa os dias que não pode.',
+        [point('CalendarCheck', 'Confirmar ou Não posso direto na tela inicial.'), point('CalendarDays', 'O mês inteiro de uma vez, pela agenda fixa da igreja.'), point('ListMusic', 'Da escala para o ensaio daquela música em um toque.')],
+        h('div', { class: 'pic chatpic' }, escalaDemo())),
       feat('O repertório inteiro, na mão.',
         'Cada música com a capa, o tom, o BPM, a letra, a cifra e a multitrack. Procure pelo nome, pelo artista ou pelo tom e abra direto no estúdio.',
         [point('Search', 'Busque por música, artista ou tom.'), point('Library', 'Biblioteca do Louvor Studio: multitracks prontas nos planos pagos.'), point('SunMoon', 'Modo claro e escuro, como você preferir.')],
@@ -315,18 +241,51 @@
             { cls: 'front', pose: { rx: 2, ry: -10, rz: 2 }, from: { y: 70, rx: 2, ry: -10, rz: 2 }, depth: 40 }),
           phone('img/cel-escalas.webp', 'As escalas no celular, no modo escuro: o mês com as escalas e quem está em cada uma.',
             { cls: 'back', pose: { z: -60, rx: 2, ry: -16, rz: 4 }, from: { y: 110, z: -60, rx: 2, ry: -16, rz: 4 }, depth: 20, delay: 0.2 }))),
-      feat('Aprenda a sua voz com quem já gravou.',
-        'Quem grava diz qual voz cantou: tenor, contralto, 1ª voz. Depois que o líder libera, você escolhe a voz que quer aprender e ela toca junto com a multitrack.',
-        [point('Mic', 'Cada um grava a sua parte no celular, com fone.'), point('Users', 'Vozes separadas por naipe, com o nome de quem cantou.'), point('LockKeyhole', 'Só a banda ouve, e só depois que o líder libera.')],
-        h('div', { class: 'pic chatpic' }, ouvirDemo())),
-      feat('Escalas sem confusão.',
-        'Quem toca em cada culto, as músicas e a hora. Cada um confirma com um toque, pede troca ou avisa os dias que não pode.',
-        [point('CalendarCheck', 'Confirmar ou Não posso direto na tela inicial.'), point('CalendarDays', 'O mês inteiro de uma vez, pela agenda fixa da igreja.'), point('ListMusic', 'Da escala para o ensaio daquela música em um toque.')],
-        h('div', { class: 'pic chatpic' }, escalaDemo())),
       feat('A banda conversando no mesmo lugar.',
         'A conversa da banda, a conversa de cada escala e os avisos do líder no mural. Sem procurar recado perdido no grupo.',
         [point('MessagesSquare', 'Uma conversa para cada escala.'), point('Megaphone', 'Mural com os avisos do líder, fixados no alto.'), point('Bell', 'Avisos de escala nova e de mensagem.')],
         h('div', { class: 'pic chatpic' }, chatDemo()))));
+
+    var ensaiar = h('section', { class: 'demo', id: 'ensaiar' }, h('div', { class: 'wrap' },
+      chap('2', 'Ensaiar', 'Cada um ensaia a sua parte em casa.', 'A multitrack da banda com cada instrumento separado. Toque no botão: é um trecho de uma música de verdade. Silencie, deixe só um instrumento, mude o volume e repita uma parte, como no estúdio do app.'),
+      mixer(),
+      h('p', { class: 'credit' }, 'Trecho de “Lá Vou Eu”, do Discopraise.')));
+
+    var ensaiar2 = h('section', { class: 'feats' }, h('div', { class: 'wrap', style: { display: 'flex', flexDirection: 'column', gap: 'inherit' } },
+      feat('Ensaie com a banda inteira, em casa.',
+        'O líder sobe a multitrack e cada um ensaia com as faixas separadas, no tom e no tempo da banda.',
+        [point('SlidersVertical', 'Volume, mudo e solo em cada faixa.'), point('Repeat', 'Pule para o refrão e repita só aquela parte.'), point('FileText', 'A letra acompanha a parte que está tocando.')],
+        h('div', { class: 'pic wide' }, win('img/desk-estudio.webp?v=2', 'O estúdio no computador: faixas com volume, mudo e solo, as partes da música e a letra ao lado.',
+          { pose: { rx: 4, ry: -12 }, from: { y: 60, rx: 4, ry: -12 }, depth: 30 }),
+          phone('img/cel-estudio.webp', 'O estúdio no celular: cada faixa com a sua onda, mudo e solo, e o Tocar e o Gravar embaixo.',
+            { cls: 'picphone', pose: { z: 40, rx: 2, ry: 14, rz: -3 }, from: { y: 80, z: 40, rx: 2, ry: 14, rz: -3 }, depth: 60, delay: 0.25 }))),
+      feat('Aprenda a sua voz com quem já gravou.',
+        'Quem grava diz qual voz cantou: tenor, contralto, 1ª voz. Depois que o líder libera, você escolhe a voz que quer aprender e ela toca junto com a multitrack.',
+        [point('Mic', 'Cada um grava a sua parte no celular, com fone.'), point('Users', 'Vozes separadas por naipe, com o nome de quem cantou.'), point('LockKeyhole', 'Só a banda ouve, e só depois que o líder libera.')],
+        h('div', { class: 'pic chatpic' }, ouvirDemo()))));
+
+    var lsv = L.video('lslive');
+    var aovivo = h('section', { class: 'aovivo', id: 'aovivo' }, h('div', { class: 'wrap' },
+      h('div', { class: 'avtxt' },
+        h('span', { class: 'chapn' }, '3 · Ao vivo'),
+        h('h2', null, 'No culto, a multitrack toca com você.'),
+        h('p', { class: 'avlede' }, h('b', null, 'LS Live'), ' é o Louvor Studio dentro do REAPER. Escolha a escala do culto: as músicas baixam e montam sozinhas, na ordem, e cada parte vira um quadradinho para tocar ao vivo.'),
+        h('ul', null,
+          point('ListMusic', 'A escala do app vira o projeto do culto, com as partes que o líder marcou.'),
+          point('LayoutGrid', 'Pule para o refrão, repita a ponte ou vá para o final na hora, pelo teclado, mouse ou controlador.'),
+          point('AudioLines', 'O click e a guia vão para o fone; o VS, para a mesa. Cada faixa na saída certa.')),
+        h('div', { class: 'ctas' },
+          h('a', { class: 'btn', href: 'ls-live/' }, ic('Download', 18), 'Conhecer e baixar'),
+          lsv ? U.btn2('Tutorial · ' + lsv.versoes[0].dur, 'Play', function () { L.playVideo(lsv, 0); }) : null),
+        h('p', { class: 'avnota' }, '7 dias grátis, uma vez por banda. Depois, R$ 19,90 por mês em qualquer plano pago; no plano Igreja já vem incluso.')),
+      h('div', { class: 'avpic' },
+        win('ls-live/img/aovivo.webp', 'O modo ao vivo do LS Live: o mapa da música no alto e as partes em quadradinhos coloridos, com o Refrão tocando.',
+          { pose: { rx: 4, ry: 12 }, from: { y: 60, rx: 4, ry: 12 }, depth: 30, url: 'LS Live · no REAPER' }))));
+
+    var tutoriais = h('section', { class: 'tutos', id: 'tutoriais' }, h('div', { class: 'wrap' },
+      h('header', { class: 'chap' }, h('h2', null, 'Tutoriais em vídeo'),
+        h('p', null, 'Poucos minutos para cada coisa, com as telas de verdade. Quando houver, escolha a versão do computador ou do celular.')),
+      h('div', { class: 'vgrid' }, L.VIDEOS.map(L.videoCard))));
 
     var how = h('section', { class: 'how', id: 'como' }, h('div', { class: 'wrap' },
       h('h2', null, 'Como a banda começa'),
@@ -368,7 +327,7 @@
       h('a', { href: 'seguranca/' }, 'Segurança'),
       h('span', null, '© 2026 Louvor Studio')));
 
-    var page = h('div', { class: 'site' }, top, h('main', null, hero, videoBlock(), demo, h('div', { class: 'lightsec' }, feats), semana(), h('div', { class: 'lightsec' }, how, LSPlanos.secao({ comecar: function () { goEntry('criar'); } }), faq), close), foot);
+    var page = h('div', { class: 'site' }, top, h('main', null, hero, trio, h('div', { class: 'lightsec' }, organizar), ensaiar, h('div', { class: 'lightsec' }, ensaiar2), aovivo, semana(), h('div', { class: 'lightsec' }, tutoriais, how, LSPlanos.secao({ comecar: function () { goEntry('criar'); } }), faq), close), foot);
     watchTop(top, page);
     choreograph(page);
     return page;
@@ -639,402 +598,176 @@
     return r;
   }
 
-  function popIn(el, from) {
-    el.animate([{ opacity: 0, transform: from || 'translateY(10px) scale(0.94)' }, { opacity: 1, transform: 'translateY(0px) scale(1)' }], { duration: 320, easing: EASE_CSS });
-  }
-  function tile(letter, color, size) {
-    return h('span', { class: 'cover', style: { width: size + 'px', height: size + 'px', borderRadius: '9px', background: color, fontSize: Math.round(size * 0.45) + 'px' } }, letter);
-  }
-  function face(ini, color, size) {
-    return h('span', { class: 'avatar', style: { width: size + 'px', height: size + 'px', background: color, fontSize: Math.round(size * 0.38) + 'px' } }, ini);
-  }
   /** Moldura com a câmera dentro. */
   function frame(label, kids, cls) {
     var cam = h('div', { class: 'cam' }, kids);
     return { box: h('div', { class: cls || 'appdemo', role: 'img', 'aria-label': label }, cam), cam: cam };
   }
 
-  // ---------- Montar uma escala (o passo a passo do app)
-  var SONGS = [['Em Teus Braços', 'Tom A · 70 BPM', 'E', '#9BA7EC'], ['Ousado Amor', 'Tom D · 72 BPM', 'O', '#B7D46B'],
-    ['Bondade de Deus', 'Tom G · 72 BPM', 'B', '#E384AE'], ['Santo Pra Sempre', 'Tom C · 70 BPM', 'S', '#7DBAE4']];
-  var TEAM = [['Crown', 'Ministro(a)', 'Rafael Costa', 'RC', '#B7D46B'], ['Mic', 'Vocal', 'Ana Clara', 'AC', '#9BA7EC'],
-    ['Drum', 'Bateria', 'Bruno Lima', 'BL', '#E9A863'], ['Piano', 'Teclado', 'Carla Mendes', 'CM', '#E384AE']];
+  // ---------- Telas animadas com fotos de verdade do site (13/12/2026, pedido do usuário: as antigas, desenhadas em
+  // HTML, tinham ficado com a interface velha). As fotos ficam em img/demo/<nome>.webp, tiradas na banda de exemplo
+  // numa tela de 400 x 620 (mobile/tests/cdp.js com VIEW=400x620x2). Para refazer depois de mudar o app, tire as
+  // fotos de novo; as marcações (onde o cursor toca) são frações da foto: [x, y, largura, altura].
+  var DEMO = 'img/demo/';
 
+  /** Moldura com as fotos empilhadas; cada troca de foto é um corte suave, como num vídeo. */
+  function shotFrame(label, names) {
+    var layer = h('div', { class: 'sd' });
+    var f = frame(label, [layer], 'appdemo shotdemo');
+    var cur = null, hots = [], warm = false;
+    var d = {
+      box: f.box, cam: f.cam, layer: layer,
+      /** Baixa as fotos uma vez, quando a tela aparece. */
+      warm: function () { if (warm) return; warm = true; names.forEach(function (n) { var i = new Image(); i.decoding = 'async'; i.src = DEMO + n + '.webp'; }); },
+      /** Mostra a foto. how: 'fade' (padrão), 'next' (entra da direita, troca de etapa), 'up' (janela que sobe) ou 'cut'. */
+      show: function (name, how) {
+        var n = h('img', { class: 'sdimg', src: DEMO + name + '.webp', alt: '', decoding: 'async', draggable: 'false' });
+        layer.appendChild(n);
+        hots.forEach(function (x) { x.remove(); }); hots = [];
+        var old = cur; cur = n;
+        var ready = n.decode ? n.decode().catch(function () {}) : Promise.resolve();
+        return ready.then(function () {
+          if (!old || how === 'cut' || REDUCE) { if (old) old.remove(); return; }
+          var kf = how === 'next' ? [{ opacity: 0, transform: 'translateX(28px)' }, { opacity: 1, transform: 'none' }]
+            : how === 'up' ? [{ opacity: 0, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }]
+            : [{ opacity: 0 }, { opacity: 1 }];
+          return n.animate(kf, { duration: how === 'next' || how === 'up' ? 340 : 240, easing: EASE_CSS }).finished.then(function () { old.remove(); });
+        });
+      },
+      /** Um alvo invisível em cima da foto (para o cursor, o círculo, o holofote...). */
+      hot: function (r) {
+        var e = h('i', { class: 'sdhot', style: { left: r[0] * 100 + '%', top: r[1] * 100 + '%', width: r[2] * 100 + '%', height: r[3] * 100 + '%' } });
+        layer.appendChild(e); hots.push(e);
+        return e;
+      }
+    };
+    return d;
+  }
+
+  // ---------- Montar uma escala (o passo a passo de hoje: 7 etapas)
+  var PROX = [0.659, 0.903, 0.311, 0.077];
   function escalaDemo() {
-    var STEPS = ['Quando e onde', 'Músicas', 'Quem vai', 'Revisar'];
-    var sub = h('div', { class: 'cd-sub' });
-    var bar = h('div', { class: 'wizbar ad-bar' }, STEPS.map(function () { return h('i'); }));
-    var body = h('div', { class: 'ad-body' });
-    var next = h('span', { class: 'btn full ad-next' }, 'Próximo');
-    var toast = h('div', { class: 'ad-toast' }, ic('CircleCheckBig', 18), 'Escala publicada. A banda foi avisada.');
-    var title = h('div', { class: 'cd-title' }, 'Nova escala');
-    var f = frame('Montando uma escala no app: dia e hora, as músicas, quem vai tocar e cantar, revisar e publicar; depois as confirmações chegando.',
-      [h('div', { class: 'cd-top' }, ic('X', 22), h('div', { class: 'grow' }, title, sub)), bar, body, h('div', { class: 'ad-foot' }, next), toast]);
-    var box = f.box;
+    var NAMES = ['e01', 'e02', 'e03', 'e04', 'e05', 'e06', 'e07', 'e08', 'e09', 'e10', 'e11', 'e12', 'e13', 'e14', 'e15', 'e16', 'e17'];
+    var d = shotFrame('Montando uma escala no site: o horário fixo da igreja, as músicas na ordem, o ministro, as vozes, os músicos, revisar e publicar.', NAMES);
+    var toast = h('div', { class: 'ad-toast' }, ic('CircleCheckBig', 18), 'Escala publicada. A equipe já pode confirmar.');
+    d.box.appendChild(toast);
+    if (REDUCE) { d.show('e17', 'cut'); return d.box; }
+    d.show('e01', 'cut');
 
-    function setStep(i) {
-      sub.textContent = i < 4 ? 'Passo ' + (i + 1) + ' de 4 · ' + STEPS[i] : 'Domingo, 25/10 · 19:30';
-      [].forEach.call(bar.children, function (b, k) { b.classList.toggle('on', k <= i); });
-    }
-    function show(node) {
-      var old = body.firstChild;
-      var out = old ? old.animate([{ opacity: 1, transform: 'translateX(0px)' }, { opacity: 0, transform: 'translateX(-40px)' }], { duration: 150, easing: 'ease-out' }).finished : Promise.resolve();
-      return out.then(function () {
-        if (old) old.remove();
-        body.appendChild(node);
-        node.animate([{ opacity: 0, transform: 'translateX(48px)' }, { opacity: 1, transform: 'translateX(0px)' }], { duration: 300, easing: EASE_CSS });
-      });
-    }
-    function label(t) { return h('div', { class: 'ad-label' }, t); }
-
-    function stepWhen() {
-      var typed = h('span', { class: 'cd-typed' });
-      var field = h('div', { class: 'cd-field' }, typed);
-      var days = [['QUI', '22'], ['SEX', '23'], ['SÁB', '24'], ['DOM', '25'], ['SEG', '26']].map(function (d) { return h('span', { class: 'ad-day' }, h('small', null, d[0]), h('b', null, d[1])); });
-      var hours = ['09:00', '18:00', '19:30'].map(function (t) { return h('span', { class: 'chiptog' }, t); });
-      var node = h('div', { class: 'ad-step' }, label('Nome'), field, label('Dia'), h('div', { class: 'ad-days' }, days),
-        label('Hora'), h('div', { class: 'row', style: { gap: '8px' } }, hours), label('Local'), h('div', { class: 'cd-field' }, 'Templo principal'));
-      return { node: node, typed: typed, field: field, day: days[3], hour: hours[2] };
-    }
-    function stepSongs() {
-      var rows = SONGS.map(function (s) {
-        var chk = h('span', { class: 'check' });
-        var row = h('div', { class: 'ad-row' }, tile(s[2], s[3], 40), h('div', { class: 'grow' }, h('div', { class: 'ad-rt' }, s[0]), h('div', { class: 'ad-rs' }, s[1])), chk);
-        row._chk = chk;
-        return row;
-      });
-      var list = h('div', { class: 'ad-list' }, rows);
-      return { node: h('div', { class: 'ad-step' }, label('Toque nas músicas, na ordem do culto'), list), rows: rows, list: list };
-    }
-    function stepTeam() {
-      var rows = TEAM.map(function (t) {
-        var slot = h('span', { class: 'ad-slot' }, 'Escolher');
-        var row = h('div', { class: 'ad-row' }, h('span', { class: 'ad-fn' }, ic(t[0], 18)), h('div', { class: 'grow ad-rt' }, t[1]), slot);
-        row._slot = slot; row._t = t;
-        return row;
-      });
-      return { node: h('div', { class: 'ad-step' }, label('Quem toca e canta'), h('div', { class: 'ad-list' }, rows)), rows: rows };
-    }
-    function passCard() {
-      var main = h('div', { class: 'pass-main' },
-        h('div', { class: 'pass-head' }, h('span', { class: 'mark' }, ic('AudioLines', 16), h('span', null, 'Ministério Vida Nova')), h('span', { class: 'when' }, 'Em 7 dias')),
-        h('div', { class: 'pass-title' }, 'Culto da noite'),
-        h('div', { class: 'pass-fields' }, h('div', null, h('small', null, 'Dia'), h('b', null, 'Dom, 25/10')), h('div', null, h('small', null, 'Hora'), h('b', { class: 'n' }, '19:30')),
-          h('div', null, h('small', null, 'Equipe'), h('b', null, '4 pessoas'))),
-        h('div', { class: 'pass-songs' }, h('span', null, 'Em Teus Braços'), h('span', null, 'Ousado Amor'), h('em', null, '+1')));
-      var pass = h('div', { class: 'pass' }, main, h('div', { class: 'pass-stub' }, h('div', { class: 'pass-status' }, ic('MapPin', 16), 'Templo principal')));
-      requestAnimationFrame(function () { if (main.offsetHeight) pass.style.setProperty('--cut', main.offsetHeight + 'px'); });
-      return h('div', { class: 'passwrap' }, pass);
-    }
-    function stepReview() { var pc = passCard(); return { node: h('div', { class: 'ad-step' }, pc, h('div', { class: 'ad-note' }, 'Ao publicar, a banda recebe o aviso e cada um confirma.')), pass: pc }; }
-    function stepSent() {
-      var rows = TEAM.map(function (t) {
-        var chip = U.chip('Sem resposta', '', 'Clock');
-        var row = h('div', { class: 'ad-row' }, face(t[3], t[4], 34), h('div', { class: 'grow' }, h('div', { class: 'ad-rt' }, t[2]), h('div', { class: 'ad-rs' }, t[1])), chip);
-        row._chip = chip;
-        return row;
-      });
-      return { node: h('div', { class: 'ad-step' }, label('Respostas da equipe'), h('div', { class: 'ad-list' }, rows)), rows: rows };
-    }
-
-    if (REDUCE) {
-      title.textContent = 'Culto da noite'; setStep(4); next.textContent = 'Ver escala';
-      var done = stepSent();
-      done.rows.forEach(function (r, i) { if (i !== 3) r.replaceChild(U.chip('Confirmado', 'ok', 'Check'), r._chip); });
-      body.appendChild(h('div', { class: 'ad-step' }, passCard(), done.node));
-      return box;
-    }
-
-    demoRunner(box, f.cam, async function (r) {
-      title.textContent = 'Nova escala'; next.textContent = 'Próximo';
-      body.replaceChildren(); toast.classList.remove('on');
-      setStep(0);
-      var s1 = stepWhen(); await show(s1.node); await r.rack();
-      // 1) Nome: o dedo toca na caixa e a caneta sublinha enquanto digita.
-      await r.tap(s1.field, 600);
-      r.underline(s1.field, 1500);
-      var name = 'Culto da noite';
-      for (var c = 1; c <= name.length; c++) { s1.typed.textContent = name.slice(0, c); await r.sleep(c % 5 ? 28 : 60); }
-      // 2) Dia: círculo à mão no domingo, depois o toque.
-      await r.wait(150); await r.circle(s1.day, 900);
-      await r.tap(s1.day, 360); s1.day.classList.add('on');
-      // 3) Hora: ondas no 19:30.
-      await r.wait(120); await r.move(s1.hour, 380); await r.pulse(s1.hour, 2); await r.press(s1.hour); s1.hour.classList.add('on');
-      await r.wait(220); await r.tap(next, 480);
-      // Troca de etapa: a câmera gira em 3D.
-      setStep(1); r.swing(1);
-      var s2 = stepSongs(); await show(s2.node);
-      // 4) Músicas: holofote na lista (o resto escurece e desfoca), toques rápidos.
-      await r.wait(150); await r.spot(s2.list, 175);
-      var pick = [0, 1, 3];
-      for (var i = 0; i < pick.length; i++) {
-        var row = s2.rows[pick[i]];
-        await r.tap(row._chk, 300); row.classList.add('on'); row._chk.classList.add('on'); row._chk.textContent = String(i + 1); popIn(row._chk, 'scale(0.5)');
-        await r.wait(120);
-      }
-      await r.spotOff(); await r.tap(next, 420);
-      setStep(2); r.swing(-1);
-      var s3 = stepTeam(); await show(s3.node);
-      // 5) Equipe: balão de dica no primeiro e o dedo correndo a lista.
-      await r.wait(200); await r.callout(s3.rows[0]._slot, 'Toque para escolher quem vai', true);
-      for (var k = 0; k < s3.rows.length; k++) {
-        var tr = s3.rows[k];
-        await r.tap(tr._slot, k ? 300 : 520);
-        if (!k) r.calloutOff();
-        var pill = h('span', { class: 'ad-person' }, face(tr._t[3], tr._t[4], 24), tr._t[2]);
-        tr.replaceChild(pill, tr._slot); popIn(pill, 'translateX(14px) scale(0.92)');
-        await r.wait(140);
-      }
-      await r.wait(200); await r.tap(next, 420);
-      setStep(3); next.textContent = 'Publicar escala';
-      var s4 = stepReview(); await show(s4.node);
-      // 6) Revisar: aqui sim a câmera chega perto do passe; depois afasta.
-      await r.wait(300); r.hideFinger(); await r.cam.zoom(s4.pass, 1.22, 700);
-      await r.wait(800); await r.cam.out(520);
-      // 7) Publicar: caixa à mão no botão, o toque e o confete.
-      await r.boxAround(next, 700); await r.tap(next, 480);
-      r.confetti(next);
-      toast.classList.add('on');
-      title.textContent = 'Culto da noite'; setStep(4); next.textContent = 'Ver escala';
-      var s5 = stepSent(); await show(s5.node);
-      await r.wait(900); toast.classList.remove('on'); r.hideFinger();
-      // 8) As respostas chegando: grifo de marca-texto em cada "Confirmado".
-      var order = [1, 0, 2];
-      for (var j = 0; j < order.length; j++) {
-        await r.wait(600);
-        var rr = s5.rows[order[j]];
-        var ok = U.chip('Confirmado', 'ok', 'Check');
-        rr.replaceChild(ok, rr._chip); popIn(ok, 'scale(0.8)');
-        r.highlight(ok);
-      }
-      await r.wait(2400);
+    demoRunner(d.box, d.cam, async function (r) {
+      d.warm(); toast.classList.remove('on');
+      await d.show('e01', 'cut'); await r.rack();
+      // Quando e onde: o horário fixo da igreja preenche tudo num toque.
+      var fixo = d.hot([0.04, 0.278, 0.282, 0.082]);
+      await r.wait(300); await r.move(fixo, 620); await r.circle(fixo, 900); await r.press(fixo);
+      await d.show('e02');
+      await r.wait(250); r.highlight(d.hot([0.04, 0.515, 0.92, 0.09])); await r.wait(500); r.highlight(d.hot([0.04, 0.625, 0.92, 0.097]));
+      await r.wait(700); await r.tap(d.hot(PROX), 520);
+      // Músicas: holofote na lista e três toques, na ordem do culto.
+      r.swing(1); await d.show('e03', 'next');
+      await r.wait(200); await r.spot(d.hot([0.04, 0.358, 0.92, 0.55]), 190);
+      await r.tap(d.hot([0.86, 0.492, 0.065, 0.042]), 420); await d.show('e04'); await r.spotOff();
+      await r.wait(150); await r.tap(d.hot([0.86, 0.754, 0.065, 0.042]), 380); await d.show('e05');
+      await r.wait(150); await r.tap(d.hot([0.86, 0.638, 0.065, 0.042]), 380); await d.show('e06');
+      await r.wait(500); await r.tap(d.hot(PROX), 480);
+      // Ministro(a) e vozes: balão de dica e o toque.
+      r.swing(-1); await d.show('e07', 'next');
+      var p = d.hot([0.86, 0.42, 0.065, 0.042]);
+      await r.wait(200); await r.callout(p, 'Quem conduz o louvor', true); await r.tap(p, 520); r.calloutOff(); await d.show('e08');
+      await r.wait(250); await r.tap(d.hot(PROX), 460);
+      r.swing(1); await d.show('e09', 'next');
+      await r.wait(200); await r.tap(d.hot([0.86, 0.284, 0.065, 0.042]), 460); await d.show('e10');
+      await r.wait(250); await r.tap(d.hot(PROX), 460);
+      // Músicos: o cursor desce a lista.
+      r.swing(-1); await d.show('e11', 'next');
+      await r.wait(200); await r.tap(d.hot([0.86, 0.46, 0.065, 0.042]), 460); await d.show('e12');
+      await r.wait(120); await r.tap(d.hot([0.86, 0.635, 0.065, 0.042]), 320); await d.show('e13');
+      await r.wait(120); await r.tap(d.hot([0.86, 0.811, 0.065, 0.042]), 320); await d.show('e14');
+      await r.wait(300); await r.tap(d.hot(PROX), 460);
+      // Técnica e mídia: este culto não tem, pula.
+      await d.show('e15', 'next');
+      await r.wait(300); await r.tap(d.hot([0.51, 0.91, 0.128, 0.064]), 420);
+      // Revisar: a câmera chega perto, desce até a equipe e publica.
+      r.swing(1); await d.show('e16', 'next'); r.hideFinger();
+      await r.wait(500); await r.cam.zoom(d.hot([0.04, 0.29, 0.92, 0.3]), 1.18, 700);
+      await r.wait(900); await r.cam.out(520);
+      await d.show('e17'); await r.wait(900);
+      var pub = d.hot([0.53, 0.903, 0.44, 0.077]);
+      await r.boxAround(pub, 700); await r.tap(pub, 480);
+      r.confetti(pub); toast.classList.add('on');
+      await r.wait(2600); toast.classList.remove('on'); r.hideFinger();
+      await r.wait(600);
     });
-    return box;
+    return d.box;
   }
 
   // ---------- Ouvir no estúdio e estudar a voz de quem gravou
-  var STUDIO_PARTS = [['Intro', 0.12, '#7DBAE4'], ['Verso', 0.24, '#6CC4B0'], ['Refrão', 0.2, '#E9A863'], ['Verso', 0.16, '#6CC4B0'], ['Ponte', 0.12, '#C59DE3'], ['Refrão', 0.16, '#E9A863']];
-  var STUDIO_TRACKS = [['Drum', 'Bateria'], ['Guitar', 'Baixo'], ['Piano', 'Teclado'], ['Mic', 'Voz guia']];
-
   function ouvirDemo() {
-    var clock = h('span', { class: 'ad-clock' }, '0:00');
-    var partDot = h('span', { class: 'dot', style: { width: '9px', height: '9px', background: STUDIO_PARTS[0][2] } });
-    var partName = h('span', { class: 'hi semi' }, STUDIO_PARTS[0][0]);
-    var head = h('span', { class: 'ad-playhead' });
-    /** Onda de uma faixa (desenho de exemplo, diferente para cada instrumento). */
-    function laneWave(seed, color, quiet) {
-      var bars = [];
-      for (var i = 0; i < 48; i++) {
-        var x = i / 48, sec = x < 0.12 ? 0.35 : x > 0.36 && x < 0.56 ? 1 : x > 0.72 && x < 0.84 ? 0.5 : 0.75;
-        var v = Math.abs(Math.sin(x * (11 + seed * 3) + seed) * 0.6 + Math.sin(x * (31 + seed * 5)) * 0.4) * sec * (quiet && x < 0.12 ? 0.1 : 1);
-        bars.push(h('i', { style: { height: Math.round(3 + v * 22) + 'px', background: color } }));
-      }
-      return h('span', { class: 'ad-lw' }, bars);
-    }
-    var ov = h('div', { class: 'ad-daw' },
-      h('div', { class: 'ad-lane ruler' }, h('span', { class: 'ad-lh' }, h('span', { class: 'ad-rs' }, 'Partes')),
-        h('span', { class: 'ad-parts' }, STUDIO_PARTS.map(function (p) { return h('span', { style: { flex: p[1] + ' 1 0', background: p[2] } }, p[0]); }))));
-    var playBtn = h('span', { class: 'ad-play' }, ic('Play', 26));
-    var voicesBtn = h('span', { class: 'ad-icon' }, ic('Users', 20));
-    var tracks = h('div', { class: 'ad-tracks' });
-    ov.appendChild(tracks);
-    ov.appendChild(head);
-    var COLORS = ['#E9A863', '#B7D46B', '#9BA7EC', '#7DBAE4', '#63D4FF'];
-    /** Uma faixa como numa DAW: nome, M e S à esquerda e a onda dela à direita. */
-    function trackRow(icon, name, mine, n) {
-      var s = h('span', { class: 'mini' }, 'S');
-      var nm = h('span', { class: 'ad-rt ell' }, name);
-      var row = h('div', { class: 'ad-lane' + (mine ? ' mine' : '') },
-        h('span', { class: 'ad-lh' }, h('span', { class: 'row', style: { gap: '5px', minWidth: 0 } }, ic(icon, 14), nm),
-          h('span', { class: 'row', style: { gap: '4px' } }, h('span', { class: 'mini' }, 'M'), s, h('span', { class: 'ad-vol' }, h('i')))),
-        laneWave(n + 1, COLORS[n % COLORS.length], name === 'Voz guia' || mine));
-      row._s = s; row._nm = nm;
-      return row;
-    }
-    var sheetList = h('div', { class: 'ad-list' });
-    var chips = ['Soprano · 1', 'Tenor · 1', 'Contralto · 1'].map(function (t) { return h('span', { class: 'chiptog' }, t); });
-    var sheet = h('div', { class: 'ad-sheet' }, h('div', { class: 'grab' }),
-      h('div', { class: 'row', style: { gap: '8px' } }, ic('Users', 18, 'accent'), h('b', { class: 'hi', style: { fontSize: '17px' } }, 'Vozes para estudar')),
-      h('div', { class: 'ad-rs' }, 'Qual voz você quer aprender?'), h('div', { class: 'row', style: { gap: '6px' } }, chips), sheetList);
-    var display = h('div', { class: 'ad-display' }, clock, h('span', { class: 'ad-sep' }), partDot, partName);
-    var f = frame('O estúdio tocando a música; a pessoa abre Vozes para estudar, escolhe o tenor do Miquéas e ouve só essa voz junto com a multitrack.', [
-      h('div', { class: 'cd-top' }, ic('ChevronLeft', 22), h('div', { class: 'grow' }, h('div', { class: 'cd-title' }, 'Em Teus Braços'), h('div', { class: 'cd-sub' }, 'Tom A · 70 BPM · multitrack')), voicesBtn),
-      h('div', { class: 'ad-studio' }, display, ov),
-      h('div', { class: 'ad-transport' }, h('span', { class: 'ad-tb' }, ic('SkipBack', 20)), playBtn, h('span', { class: 'ad-tb' }, ic('Repeat', 20))), sheet]);
-    var box = f.box;
-
-    var DUR = 64, pos = 0, playing = false, last = 0;
-    function render() {
-      var fr = pos / DUR;
-      var lw = ov.clientWidth - 112;
-      head.style.transform = 'translateX(' + (112 + fr * (lw - 2)).toFixed(1) + 'px)';
-      clock.textContent = Math.floor(pos / 60) + ':' + String(Math.floor(pos % 60)).padStart(2, '0');
-      var acc = 0;
-      for (var p = 0; p < STUDIO_PARTS.length; p++) { acc += STUDIO_PARTS[p][1]; if (fr < acc) { partDot.style.background = STUDIO_PARTS[p][2]; partName.textContent = STUDIO_PARTS[p][0]; break; } }
-    }
-    function tick(t) {
-      if (!box.isConnected) return;
-      if (playing) { pos = Math.min(DUR, pos + (last ? (t - last) / 1000 : 0) * 2.2); render(); }
-      last = t;
-      requestAnimationFrame(tick);
-    }
-    function setPlaying(on) {
-      playing = on; last = 0;
-      playBtn.replaceChildren(ic(on ? 'Pause' : 'Play', 26));
-      box.classList.toggle('playing', on);
-    }
-    function reset() {
-      tracks.replaceChildren.apply(tracks, STUDIO_TRACKS.map(function (t, n) { return trackRow(t[0], t[1], false, n); }));
-      sheetList.replaceChildren(); chips.forEach(function (c) { c.classList.remove('on'); });
-      sheet.classList.remove('up'); pos = 0; setPlaying(false); render();
-    }
-
-    if (REDUCE) {
-      reset(); pos = 21; render();
-      var tn = trackRow('Mic', 'Tenor · Miquéas', true, 4); tn._s.classList.add('s'); tracks.appendChild(tn);
-      return box;
-    }
-    requestAnimationFrame(tick);
-
-    demoRunner(box, f.cam, async function (r) {
-      reset();
-      // 1) Holofote no Tocar; o dedo toca; o holofote corre para a música andando.
-      await r.wait(400); await r.spot(playBtn, 46);
-      await r.tap(playBtn, 560); setPlaying(true);
-      await r.wait(200); r.hideFinger(); await r.spot(ov, 150);
-      await r.wait(1500); await r.spotOff();
-      // 2) Vozes para estudar: círculo à mão no botão e o toque.
-      await r.circle(voicesBtn, 700); await r.tap(voicesBtn, 420);
-      sheet.classList.add('up');
-      // 3) Balão de dica no naipe.
-      await r.wait(420); await r.callout(chips[1], 'Escolha a voz que quer aprender');
-      await r.wait(500); await r.tap(chips[1], 480); r.calloutOff(); chips[1].classList.add('on');
-      var who = h('div', { class: 'ad-row pickrow' }, face('MR', '#6CC4B0', 32), h('div', { class: 'grow' }, h('div', { class: 'ad-rt' }, 'Miquéas Rocha'), h('div', { class: 'ad-rs' }, 'Tenor · 1:04 · na nuvem')),
-        h('span', { class: 'ad-state' }, ic('CloudDownload', 18)));
-      sheetList.replaceChildren(who); popIn(who);
-      // 4) Aqui o zoom: chega perto do Miquéas enquanto a voz baixa.
-      await r.wait(260); r.hideFinger(); await r.cam.zoom(who, 1.55, 520);
-      await r.tap(who, 360);
-      var st = who.lastChild; st.replaceChildren(h('span', { class: 'spinner sm' }));
-      who.querySelector('.ad-rs').textContent = 'Tenor · 1:04 · baixando…';
-      await r.wait(800);
-      st.replaceChildren(ic('Volume2', 18)); who.classList.add('on'); who.querySelector('.ad-rs').textContent = 'Tenor · 1:04 · tocando junto';
-      popIn(st, 'scale(0.6)');
-      await r.wait(500); r.hideFinger(); await r.cam.out(440); sheet.classList.remove('up');
-      await r.wait(420);
-      var tenor = trackRow('Mic', 'Tenor · Miquéas', true, 4);
-      tracks.appendChild(tenor); popIn(tenor, 'translateY(18px) scale(0.96)');
-      // 5) A faixa nova chega: caixa à mão em volta dela.
-      await r.wait(300); await r.boxAround(tenor, 900);
-      // 6) Solo: ondas no S, o toque e o resto apaga.
-      await r.wait(200); await r.move(tenor._s, 420); await r.pulse(tenor._s, 2); await r.press(tenor._s); tenor._s.classList.add('s');
-      [].forEach.call(tracks.children, function (row) { if (row !== tenor) row.classList.add('dim'); });
-      await r.wait(2200); await r.tap(playBtn, 520); setPlaying(false);
-      await r.wait(900);
+    var NAMES = ['v01', 'v02', 'v03', 'v04', 'v05', 'v06'];
+    var d = shotFrame('O estúdio do site: a pessoa abre Vozes para estudar, escolhe o tenor do Miquéas, a voz entra como faixa e toca sozinha com a multitrack.', NAMES);
+    if (REDUCE) { d.show('v05', 'cut'); return d.box; }
+    d.show('v01', 'cut');
+    var PLAY = [0.407, 0.834, 0.185, 0.137];
+    demoRunner(d.box, d.cam, async function (r) {
+      d.warm();
+      await d.show('v01', 'cut'); await r.rack();
+      // O botão das vozes, no alto do estúdio.
+      var vz = d.hot([0.63, 0.003, 0.12, 0.077]);
+      await r.wait(400); await r.move(vz, 640); await r.pulse(vz, 2); await r.press(vz);
+      await d.show('v02', 'up');
+      // O naipe e a gravação de quem cantou.
+      await r.wait(300); await r.callout(d.hot([0.504, 0.716, 0.203, 0.065]), 'Escolha o seu naipe', false);
+      await r.wait(900); r.calloutOff();
+      var miq = d.hot([0.045, 0.858, 0.91, 0.097]);
+      await r.tap(miq, 520); await d.show('v03'); r.highlight(d.hot([0.045, 0.858, 0.91, 0.097]));
+      await r.wait(1100);
+      // A voz entra como faixa: holofote nela e o Solo.
+      r.hideFinger(); await d.show('v04', 'up');
+      var lane = d.hot([0.03, 0.605, 0.94, 0.11]);
+      await r.wait(300); await r.spot(lane, 120); await r.wait(900); await r.spotOff();
+      await r.tap(d.hot([0.133, 0.659, 0.065, 0.039]), 560); await d.show('v05');
+      await r.wait(400); await r.tap(d.hot(PLAY), 520); await d.show('v06');
+      r.hideFinger(); await r.cam.zoom(d.hot([0.03, 0.08, 0.94, 0.8]), 1.12, 900);
+      await r.wait(2200); await r.cam.out(600); await r.wait(500);
     });
-    return box;
+    return d.box;
   }
 
-  // ------------------------------------------------------------------ Conversa ao vivo (como um vídeo)
-  // A tela da conversa do app: "digitando…", a mensagem chega, as antigas sobem; um aviso de escala
-  // publicada; a minha mensagem é digitada e enviada. Recomeça no fim.
-  var CHAT = [
-    { who: 'Ana Clara', ini: 'AC', color: '#9BA7EC', text: 'Gente, o ensaio de sábado vai ter o teclado novo?', time: '10:34' },
-    { who: 'Carla Mendes', ini: 'CM', color: '#E384AE', text: 'Vai sim! Já levei para a igreja ontem.', time: '10:42' },
-    { event: 'Rafael publicou a escala Ensaio geral · sábado, 19:30' },
-    { me: true, text: 'Ótimo! Lembrem de ensaiar as partes no app antes 🙏', time: '10:54' },
-    { who: 'Bruno Lima', ini: 'BL', color: '#B7D46B', text: 'Já marquei Ensaiei em duas músicas!', time: '11:12' },
-    { who: 'Miquéas Rocha', ini: 'MR', color: '#6CC4B0', text: 'Gravei o tenor de Em Teus Braços para quem quiser estudar 🎧', time: '11:20' }
-  ];
-
+  // ---------- A conversa da banda: escrever, enviar e as respostas chegando
   function chatDemo() {
-    var list = h('div', { class: 'cd-list', 'aria-hidden': 'true' });
-    var typed = h('span', { class: 'cd-typed' });
-    var holder = h('span', { class: 'cd-ph' }, 'Mensagem');
-    var send = h('span', { class: 'sendbtn cd-send' }, ic('Send', 20));
-    var field = h('div', { class: 'cd-field' }, holder, typed);
-    var composer = h('div', { class: 'cd-composer' }, field, send);
-    var f = frame('A conversa da banda no app: mensagens chegando, um aviso de escala publicada e a resposta do líder.', [
-      h('div', { class: 'cd-top' }, ic('ArrowLeft', 22),
-        h('div', { class: 'grow' }, h('div', { class: 'cd-title' }, 'Conversa da banda'), h('div', { class: 'cd-sub' }, 'Ministério Vida Nova · 6 pessoas')),
-        ic('Users', 20)),
-      h('div', { class: 'cd-body' }, h('span', { class: 'daysep' }, 'Hoje'), list),
-      composer], 'chatdemo');
-    var box = f.box;
-
-    function bubbleRow(m) {
-      if (m.event) return h('div', { class: 'cd-event' }, ic('CalendarCheck', 15), m.event);
-      if (m.me) return h('div', { class: 'bubrow mine' }, h('div', { class: 'bubble' }, h('span', { class: 'txt' }, m.text), h('span', { class: 'tm' }, m.time)));
-      return h('div', { class: 'bubrow' }, h('span', { class: 'avatar', style: { width: '32px', height: '32px', background: m.color, fontSize: '12px' } }, m.ini),
-        h('div', { class: 'bubble' }, h('span', { class: 'who' }, m.who), h('span', { class: 'txt' }, m.text), h('span', { class: 'tm' }, m.time)));
-    }
-    function typingRow(m) {
-      return h('div', { class: 'bubrow' }, h('span', { class: 'avatar', style: { width: '32px', height: '32px', background: m.color, fontSize: '12px' } }, m.ini),
-        h('div', { class: 'bubble cd-typing' }, h('i'), h('i'), h('i')));
-    }
-
-    if (REDUCE) {
-      CHAT.forEach(function (m) { list.appendChild(bubbleRow(m)); });
-      return box;
-    }
-
-    var scale = function () { return 1; };
-    /** Põe uma linha nova embaixo; as de cima sobem deslizando (FLIP), em vez de pular. */
-    function push(node, mine) {
-      var kids = [].slice.call(list.children);
-      var before = kids.map(function (k) { return k.getBoundingClientRect().top; });
-      list.appendChild(node);
-      kids.forEach(function (k, i) {
-        var dy = (before[i] - k.getBoundingClientRect().top) / scale();
-        if (dy) k.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'translateY(0px)' }], { duration: 380, easing: EASE_CSS });
-      });
-      node.style.transformOrigin = mine ? '100% 100%' : '0% 100%';
-      node.animate([{ opacity: 0, transform: 'translateY(14px) scale(0.96)' }, { opacity: 1, transform: 'translateY(0px) scale(1)' }], { duration: 420, easing: EASE_CSS });
-    }
-    function drop(node) {
-      return node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out' }).finished.then(function () { node.remove(); });
-    }
-
-    var runner = demoRunner(box, f.cam, async function (r) {
-      list.replaceChildren();
-      for (var i = 0; i < CHAT.length && r.alive(); i++) {
-        var m = CHAT[i];
-        await r.onScreen();
-        if (m.event) {
-          // O aviso de escala chega e a caneta faz um círculo em volta.
-          await r.sleep(250);
-          var ev = bubbleRow(m); push(ev);
-          await r.wait(420); await r.circle(ev, 1100);
-        } else if (m.me) {
-          // Eu: o dedo toca na caixa, a câmera chega perto e eu digito; ondas no enviar.
-          await r.tap(field, 520);
-          r.hideFinger(); await r.cam.zoom(composer, 1.5, 480);
-          holder.style.display = 'none';
-          for (var c = 1; c <= m.text.length && r.alive(); c++) { typed.textContent = Array.from(m.text).slice(0, c).join(''); await r.sleep(c % 6 ? 24 : 55); }
-          send.classList.add('on');
-          await r.cam.out(420);
-          await r.move(send, 380); await r.pulse(send, 1); await r.press(send);
-          typed.textContent = ''; holder.style.display = '';
-          send.classList.remove('on'); r.hideFinger();
-          push(bubbleRow(m), true);
-        } else {
-          var t = typingRow(m);
-          push(t);
-          await r.sleep(650 + Math.min(800, m.text.length * 12));
-          await drop(t);
-          var row = bubbleRow(m); push(row);
-          // A última mensagem (o tenor gravado) ganha o grifo de marca-texto.
-          if (i === CHAT.length - 1) { await r.wait(420); r.highlight(row.lastChild); }
-        }
-        await r.wait(650);
+    var NAMES = ['c01', 'c02', 'c03', 'c04', 'c05'];
+    var d = shotFrame('A conversa da banda no site: a mensagem é escrita e enviada, e a equipe responde em seguida.', NAMES);
+    if (REDUCE) { d.show('c05', 'cut'); return d.box; }
+    d.show('c01', 'cut');
+    var TXT = 'Passagem de som domingo às 17h30. Todo mundo confirma?';
+    demoRunner(d.box, d.cam, async function (r) {
+      d.warm();
+      await d.show('c01', 'cut'); await r.rack();
+      var inp = d.hot([0.02, 0.786, 0.82, 0.078]);
+      await r.wait(500); await r.tap(inp, 600); r.hideFinger();
+      // Digitando: o texto aparece por cima da caixa, letra por letra.
+      var typed = h('span', { class: 'sdtype' });
+      var field = h('div', { class: 'sdfield', style: { left: '2%', top: '78.6%', width: '82%', height: '7.8%' } }, typed, h('i', { class: 'sdcaret' }));
+      d.layer.appendChild(field);
+      for (var c = 1; c <= TXT.length; c++) {
+        typed.textContent = TXT.slice(0, c);
+        // Texto maior que a caixa: anda para a esquerda, como num campo de verdade.
+        var room = field.clientWidth - 0.1 * d.layer.clientWidth - 4;
+        typed.style.marginLeft = Math.min(0, room - typed.offsetWidth) + 'px';
+        await r.sleep(c % 6 ? 34 : 80); if (!r.alive()) return;
       }
+      await d.show('c02', 'cut'); field.remove();
+      var send = d.hot([0.86, 0.787, 0.12, 0.077]);
+      await r.wait(250); await r.tap(send, 420);
+      await d.show('c03');
+      // As respostas chegando, uma de cada vez.
+      await r.wait(1400); await d.show('c04');
+      r.highlight(d.hot([0.11, 0.645, 0.56, 0.11]));
+      await r.wait(1500); await d.show('c05');
+      r.highlight(d.hot([0.11, 0.645, 0.56, 0.11]));
       await r.wait(2600);
-      await list.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-out' }).finished;
-      list.replaceChildren();
-      await r.sleep(400);
     });
-    scale = runner.cam.scale;
-    return box;
+    return d.box;
   }
 
   function feat(title, text, points, pic) {
@@ -1332,11 +1065,11 @@
     // Aparelhos: cada grupo entra quando chega na tela, um de cada vez.
     var groups = [];
     actors.forEach(function (el) {
-      var g = el.closest('.stage, .pic');
+      var g = el.closest('.stage, .pic, .avpic');
       if (groups.indexOf(g) < 0) groups.push(g);
     });
     groups.forEach(function (g) {
-      var mine = actors.filter(function (el) { return el.closest('.stage, .pic') === g; });
+      var mine = actors.filter(function (el) { return el.closest('.stage, .pic, .avpic') === g; });
       once(M, g, function () { mine.forEach(function (el) { enter(M, el); }); }, 0.2);
     });
 
