@@ -32,128 +32,6 @@
       h('img', { src: src, alt: alt, loading: 'lazy', width: '1440', height: '900' })), Object.assign({ cls: 'winwrap' }, o || {}));
   }
 
-  // A semana de uma banda = uma multitrack: cada pessoa é uma faixa colorida, o cursor do estúdio anda
-  // pela semana conforme a página rola, cada momento acende quando o cursor passa e, no domingo, todas as
-  // faixas se juntam no culto. São situações do dia a dia, não depoimentos (o usuário escolheu não inventar avaliações).
-  var FAIXAS = [
-    { nome: 'Líder', cor: '#FFB547' },
-    { nome: 'Vocal', cor: '#63D4FF' },
-    { nome: 'Bateria', cor: '#34D399' },
-    { nome: 'Teclado', cor: '#A78BFA' },
-    { nome: 'Contralto', cor: '#5B8CFF' }
-  ];
-  // [faixa, posição na semana (0–100), dia, hora, ícone, cena, recurso do app]
-  var MOMENTOS = [
-    [0, 6, 'Segunda', '21h10', 'CalendarDays', 'Criou as escalas do mês inteiro de uma vez, pela agenda fixa da igreja.', 'Agenda do mês'],
-    [1, 21, 'Terça', '23h40', 'Repeat', 'Com as crianças dormindo, repetiu o refrão no fone até a segunda voz sair sem pensar.', 'Repetir uma parte'],
-    [2, 36, 'Quarta', '12h15', 'CalendarCheck', 'No almoço, marmita na mão: tocou em Confirmar e voltou pro serviço.', 'Confirmar num toque'],
-    [3, 51, 'Quinta', '18h20', 'CloudDownload', 'Baixou as músicas da escala para ouvir no ônibus, sem gastar internet.', 'Música no celular'],
-    [4, 66, 'Sexta', '22h05', 'Users', 'Música nova: aprendeu a contralto com a voz que o líder já liberou.', 'Vozes por naipe'],
-    [0, 80, 'Sábado', '20h00', 'Megaphone', 'Fixou o recado no mural: todo mundo às 17h30 para a passagem de som.', 'Mural da banda']
-  ];
-  var CULTO = ['Domingo', '19h00', 'Todo mundo chega sabendo a música, o tom e onde entra. Sobra tempo para orar juntos antes de subir.'];
-  var LANE_Y = [10, 30, 50, 70, 90];
-  var JUNTA = 84; // onde as faixas começam a se juntar
-
-  function semana() {
-    var NS = 'http://www.w3.org/2000/svg';
-    function linhas(cls) {
-      var s = document.createElementNS(NS, 'svg');
-      s.setAttribute('viewBox', '0 0 100 100');
-      s.setAttribute('preserveAspectRatio', 'none');
-      s.setAttribute('class', 'linhas ' + cls);
-      s.setAttribute('aria-hidden', 'true');
-      FAIXAS.forEach(function (f, i) {
-        var y = LANE_Y[i];
-        var p = document.createElementNS(NS, 'path');
-        p.setAttribute('d', 'M0 ' + y + ' H' + JUNTA + ' C' + (JUNTA + 9) + ' ' + y + ' ' + (JUNTA + 7) + ' 50 100 50');
-        p.setAttribute('stroke', f.cor);
-        p.setAttribute('vector-effect', 'non-scaling-stroke');
-        s.appendChild(p);
-      });
-      return s;
-    }
-    var base = linhas('base'), viva = linhas('viva');
-    var cursor = h('span', { class: 'cursor', 'aria-hidden': 'true' });
-    var nos = MOMENTOS.map(function (m, i) {
-      var f = FAIXAS[m[0]];
-      return h('button', { class: 'no', type: 'button', style: { left: m[1] + '%', top: LANE_Y[m[0]] + '%', '--c': f.cor },
-        'aria-label': m[2] + ', ' + m[3] + ', ' + f.nome + ': ' + m[5], onclick: function () { mostrar(i, true); } }, ic(m[4], 16));
-    });
-    var culto = h('button', { class: 'no culto', type: 'button', style: { left: '100%', top: '50%' }, 'aria-label': 'Domingo: o culto',
-      onclick: function () { mostrar(MOMENTOS.length, true); } }, ic('AudioLines', 20));
-    var dias = h('div', { class: 'dias', 'aria-hidden': 'true' },
-      MOMENTOS.map(function (m) { return h('span', { style: { left: m[1] + '%' } }, m[2].slice(0, 3)); })
-        .concat([h('span', { class: 'dom', style: { left: '100%' } }, 'Dom')]));
-    var trilha = h('div', { class: 'trilha' }, base, viva, nos, culto, cursor);
-    var nomes = h('div', { class: 'nomes', 'aria-hidden': 'true' }, FAIXAS.map(function (f, i) {
-      return h('span', { style: { top: LANE_Y[i] + '%', '--c': f.cor } }, h('i'), f.nome);
-    }));
-
-    // A legenda: a cena do momento em que o cursor está, na cor da faixa.
-    var leg = h('div', { class: 'legenda', 'aria-live': 'polite' });
-    var atual = -2, fixoEm = null, pAgora = 0;
-    function conteudo(i) {
-      if (i < 0) return [h('div', { class: 'lq' }, h('b', null, 'Segunda de manhã'), h('span', null, 'a semana começa')),
-        h('p', null, 'Cada um tem trabalho, casa, família. Role a página e veja a semana da banda andar até o culto.')];
-      if (i >= MOMENTOS.length) return [h('div', { class: 'lq' }, h('b', null, CULTO[0]), h('span', { class: 'mono' }, CULTO[1]), h('span', { class: 'quem' }, 'A banda toda')),
-        h('p', { class: 'big' }, 'O culto.'), h('p', null, CULTO[2])];
-      var m = MOMENTOS[i], f = FAIXAS[m[0]];
-      return [h('div', { class: 'lq' }, h('span', { class: 'li' }, ic(m[4], 20)), h('b', null, m[2]), h('span', { class: 'mono' }, m[3]), h('span', { class: 'quem' }, f.nome)),
-        h('p', null, m[5]), h('span', { class: 'rec' }, ic('Check', 15), 'No app: ' + m[6])];
-    }
-    function mostrar(i, porToque) {
-      if (porToque) fixoEm = pAgora;
-      if (i === atual) return;
-      atual = i;
-      var cor = i < 0 ? 'var(--accent)' : i >= MOMENTOS.length ? 'var(--accent-light)' : FAIXAS[MOMENTOS[i][0]].cor;
-      leg.style.setProperty('--c', cor);
-      leg.classList.toggle('final', i >= MOMENTOS.length);
-      leg.replaceChildren.apply(leg, conteudo(i));
-      nos.forEach(function (n, k) { n.classList.toggle('agora', k === i); });
-      if (!REDUCE) leg.animate([{ opacity: 0, transform: 'translateY(8px)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
-        { duration: 260, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
-    }
-
-    var palco = h('div', { class: 'palco' }, h('div', { class: 'mesa' }, nomes, h('div', { class: 'tw' }, trilha, dias)), leg);
-    var sec = h('section', { class: 'semana', id: 'semana' },
-      h('div', { class: 'sticky' }, h('div', { class: 'wrap' },
-        h('h2', null, 'A semana de uma banda de louvor.'),
-        h('p', { class: 'sub' }, 'Cada um no seu tempo, como faixas de uma multitrack. No domingo, tudo se encontra.'),
-        palco)));
-
-    // O cursor anda com a rolagem (a seção fica presa na tela enquanto a semana passa).
-    function andar() {
-      if (!sec.isConnected) { window.removeEventListener('scroll', pedir); window.removeEventListener('resize', pedir); return; }
-      var r = sec.getBoundingClientRect(), curso = sec.offsetHeight - innerHeight;
-      var p = curso > 0 ? Math.min(1, Math.max(0, -r.top / curso)) : 1;
-      var x = Math.min(100, p * 108 - 2); // um respiro no começo e chega ao culto antes do fim
-      cursor.style.transform = 'translateX(' + (Math.max(0, x) / 100 * trilha.clientWidth) + 'px)';
-      cursor.style.opacity = x < 0 || x >= 100 ? '0' : '1';
-      viva.style.clipPath = 'inset(0 ' + (100 - Math.max(0, x)) + '% 0 0)';
-      var i = -1;
-      MOMENTOS.forEach(function (m, k) { var on = x >= m[1]; nos[k].classList.toggle('on', on); if (on) i = k; });
-      var fim = x >= 99.5;
-      culto.classList.toggle('on', fim);
-      palco.classList.toggle('fim', fim);
-      if (fim) i = MOMENTOS.length;
-      pAgora = p;
-      // Tocou num momento: a legenda fica nele até a pessoa rolar um pouco.
-      if (fixoEm !== null && Math.abs(p - fixoEm) > 0.03) fixoEm = null;
-      if (fixoEm === null) mostrar(i);
-    }
-    var agendado = false;
-    function pedir() {
-      if (agendado) return;
-      agendado = true;
-      requestAnimationFrame(function () { agendado = false; andar(); });
-    }
-    window.addEventListener('scroll', pedir, { passive: true });
-    window.addEventListener('resize', pedir);
-    requestAnimationFrame(andar);
-    return sec;
-  }
-
 
   // ------------------------------------------------------------------ Primeira dobra: imagem em loop no fundo e o texto muda junto com ela
   // O título que o Google e os leitores de tela veem é um só (o slogan, escondido na tela); o que troca é só o texto visível.
@@ -327,7 +205,7 @@
       h('a', { href: 'seguranca/' }, 'Segurança'),
       h('span', null, '© 2026 Louvor Studio')));
 
-    var page = h('div', { class: 'site' }, top, h('main', null, hero, trio, h('div', { class: 'lightsec' }, organizar), ensaiar, h('div', { class: 'lightsec' }, ensaiar2), aovivo, semana(), h('div', { class: 'lightsec' }, tutoriais, how, LSPlanos.secao({ comecar: function () { goEntry('criar'); } }), faq), close), foot);
+    var page = h('div', { class: 'site' }, top, h('main', null, HERO2 ? heroLaptop() : ROLAGEM ? reel() : hero, ROLAGEM || HERO2 ? null : trio, h('div', { class: 'lightsec' }, organizar), ensaiar, h('div', { class: 'lightsec' }, ensaiar2), aovivo, h('div', { class: 'lightsec' }, tutoriais, how, LSPlanos.secao({ comecar: function () { goEntry('criar'); } }), faq), close), foot);
     watchTop(top, page);
     choreograph(page);
     return page;
@@ -646,6 +524,587 @@
 
   // ---------- Montar uma escala (o passo a passo de hoje: 7 etapas)
   var PROX = [0.659, 0.903, 0.311, 0.077];
+
+  // ------------------------------------------------------------------ PROTÓTIPO (13/12/2026): um passeio ligado à rolagem
+  // Só aparece com ?rolagem no endereço; sem isso a página fica como está.
+  // O passeio é feito em HTML (não em fotos): as telas são montadas aqui com o visual do site, e tudo o que se
+  // mexe (câmera, cursor, marcações, telas) é calculado a partir de um tempo T. A rolagem dá o T, com um
+  // amortecimento que deixa a animação deslizar um pouco depois que a pessoa para de rolar.
+  // Capas: miniaturas do YouTube das músicas de verdade; pessoas: fotos livres da Pexels (img/passeio/).
+  var ROLAGEM = /[?&]rolagem\b/.test(location.search);
+  // PROPOSTA 2 (14/12/2026): topo claro com o título no centro e o notebook embaixo; a escala anda na tela dele
+  // com a rolagem (como o passeio), e o resto da página fica parado. Só com ?hero2 no endereço.
+  var HERO2 = /[?&]hero2\b/.test(location.search);
+  var REEL_OPEN = { h: 'Seja bem-vindo ao Louvor Studio.',
+    p: 'Entre e fique à vontade. Vou te mostrar como a sua banda monta uma escala aqui dentro, do começo ao fim.' };
+  var REEL_TEXT = [null,
+    { k: '1 de 6', h: 'Esta é a sala das escalas.', p: 'Tudo começa aqui. Toque em Nova escala e eu te acompanho, uma pergunta de cada vez.' },
+    { k: '2 de 6', h: 'Primeiro, o dia e as músicas.', p: 'O horário fixo da sua igreja já vem preenchido. Depois é só marcar as músicas, na ordem do culto.' },
+    { k: '3 de 6', h: 'Agora, quem vai tocar.', p: 'Em cada função aparece só quem toca aquilo. E você vê quantas vezes cada um já serviu no mês.' },
+    { k: '4 de 6', h: 'Uma olhada geral, e pronto.', p: 'Confira tudo numa tela só e publique. Cada pessoa recebe o pedido na hora.' },
+    { k: '5 de 6', h: 'Do outro lado, a sua equipe.', p: 'Cada um vê a escala no início e responde: Confirmar ou Não posso. Você acompanha quem já respondeu.' },
+    { k: '6 de 6', h: 'E cada um ensaia a sua parte.', p: 'Toque na música e a multitrack abre no estúdio: cada instrumento numa faixa. Repita o refrão e deixe só o seu instrumento tocando.', fim: true }];
+  var OPEN = 0.07, PEND = 0.97;
+  // Onde começa cada etapa do texto, no tempo do passeio (T vai de 0 a TEND).
+  var TSTEP = [0, 6.4, 14.2, 21.6, 27.6, 33.9], TEND = 47;
+
+  var PX = 'img/passeio/';
+  var SONGS = [['aleluia', 'Aleluia', 'Bb', 'Gabriela Rocha'], ['bondade', 'Bondade de Deus', 'G', 'Isaías Saad'],
+    ['bracos', 'Em Teus Braços', 'A', 'Laura Souguellis'], ['grande', 'Grande é o Senhor', 'D', 'Adhemar de Campos'],
+    ['secreto', 'Lugar Secreto', 'E', 'Gabriela Rocha'], ['ousado', 'Ousado Amor', 'D', 'Isaías Saad'],
+    ['raridade', 'Raridade', 'F', 'Anderson Freire'], ['santo', 'Santo Pra Sempre', 'C', 'Gabriel Guedes']];
+  var PICK_SONGS = [2, 1, 4];   // Em Teus Braços, Bondade de Deus, Lugar Secreto (nesta ordem)
+  var TEAM = [['Ministro(a) de louvor', 'Crown', [['rafael', 'Rafael Costa', 3, 1], ['gabi', 'Gabi Torres', 1]]],
+    ['Vozes', 'Mic', [['ana', 'Ana Clara', 2, 1], ['elisa', 'Elisa Prado', 1], ['gabi', 'Gabi Torres', 0]]],
+    ['Bateria', 'Drum', [['bruno', 'Bruno Lima', 2, 1], ['felipe', 'Felipe Nunes', 1]]],
+    ['Baixo', 'Guitar', [['davi', 'Davi Rocha', 1, 1]]],
+    ['Teclado', 'Piano', [['carla', 'Carla Mendes', 0, 1]]]];
+  // Respostas da equipe depois de publicar: [pessoa, função, quando responde, confirma?]
+  var ANSWERS = [['rafael', 'Rafael Costa', 'Ministro(a) de louvor', 0, true], ['ana', 'Ana Clara', 'Vozes', 30.0, true],
+    ['bruno', 'Bruno Lima', 'Bateria', 29.2, true], ['davi', 'Davi Rocha', 'Baixo', 30.8, false], ['carla', 'Carla Mendes', 'Teclado', 31.6, true]];
+  // O estúdio: as faixas da multitrack [nome, ícone, cor, força] e as partes [nome, início, fim] em segundos da música.
+  var STU_TRACKS = [['Click', 'Timer', '#8193A8', 0.32], ['Bateria', 'Drum', '#E0663D', 0.95], ['Baixo', 'Guitar', '#7A5AF8', 0.8],
+    ['Teclado', 'Piano', '#0E9E88', 0.62], ['Violão', 'Guitar', '#C98A12', 0.58], ['Voz guia', 'Mic', '#0B7BD6', 0.72]];
+  var STU_PARTS = [['Intro', 0, 6], ['Verso', 6, 22], ['Refrão', 22, 38], ['Verso 2', 38, 50], ['Ponte', 50, 60]], SPAN = 60, SOLO = 2;
+
+  function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function eio(t) { t = clamp(t); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function eout(t) { t = clamp(t); return 1 - Math.pow(1 - t, 3); }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+
+  /** As telas do Louvor Studio, montadas em HTML. kind: 'site' (computador) ou 'and' (celular). */
+  function passeio(kind) {
+    var M = kind === 'and', E = {};
+    function d(cls) { var a = [].slice.call(arguments, 1); return h('div', { class: cls }, a); }
+    function sp(cls, txt) { return h('span', { class: cls }, txt); }
+    function av(n) { return h('img', { class: 'px-av', src: PX + 'p-' + n + '.webp', alt: '', loading: 'lazy', decoding: 'async' }); }
+    function cover(n) { return h('img', { class: 'px-cover', src: PX + 'c-' + n + '.webp', alt: '', loading: 'lazy', decoding: 'async' }); }
+    function pill(kindp, txt) { return h('span', { class: 'px-pill ' + kindp }, kindp === 'ok' ? ic('Check', 12) : kindp === 'no' ? ic('X', 12) : ic('Clock', 12), txt); }
+    function bandChip() { return d('px-band', h('span', { class: 'px-logo sm' }, ic('AudioLines', 12)), 'Ministério Vida Nova'); }
+
+    // Menu do lado (computador)
+    var proxNew = d('px-prox px-new', d('px-date', sp('', 'DOM'), h('b', null, '20')), d('', h('b', null, 'Culto de domingo'), sp('', '19:00 · você está')));
+    var side = M ? null : d('px-side',
+      d('px-brand', h('span', { class: 'px-logo' }, ic('AudioLines', 18)), 'Louvor Studio'),
+      bandChip(),
+      d('px-nav', [['House', 'Início'], ['CalendarDays', 'Escalas', 1, 1], ['Library', 'Repertório'], ['MessagesSquare', 'Conversa', 3], ['Users', 'Banda'], ['CircleUser', 'Eu', 1]].map(function (x) {
+        return d('px-navi' + (x[3] ? ' on' : ''), ic(x[0], 19), sp('', x[1]), x[2] ? sp('px-badge', x[2]) : null);
+      })),
+      sp('px-sideh', 'Próximas escalas'),
+      d('px-proxs', [['QUA', '16', 'Ensaio geral', '19:30 · você está'], ['SEX', '18', 'Culto da noite', '18:00 · você está'], ['SEG', '21', 'Culto de quarta', '19:30 · você está']].map(function (x) {
+        return d('px-prox', d('px-date', sp('', x[0]), h('b', null, x[1])), d('', h('b', null, x[2]), sp('', x[3])));
+      }), proxNew),
+      d('px-me', av('rafael'), d('', h('b', null, 'Rafael Costa'), sp('', 'Líder'))));
+
+    // Escalas
+    function card(dw, dn, title, line, you, st, people) {
+      return d('px-card' + (you ? ' mine' : ''), d('px-date big', sp('', dw), h('b', null, dn)),
+        d('px-cbody', h('b', { class: 'px-ct' }, title), sp('px-cl', line),
+          you ? d('px-you', sp('', 'Você: ' + you), st ? pill(st === 'ok' ? 'ok' : 'wait', st === 'ok' ? 'Confirmado' : 'Sem resposta') : null) : null,
+          people ? d('px-avs', people.map(av)) : null), ic('ChevronRight', 18));
+    }
+    E.fab = d('px-fab', ic('Plus', 20), sp('', 'Nova escala'));
+    var escalas = d('px-scr px-escalas',
+      d('px-head', d('', bandChip(), h('h1', null, 'Escalas')), ic('CircleHelp', 22)),
+      d('px-manage', h('span', { class: 'px-ico' }, ic('SlidersHorizontal', 18)), d('', h('b', null, 'Gerenciar escalas'), sp('', 'Criar o mês, agenda fixa, equipes e editar várias de uma vez')), ic('ChevronRight', 18)),
+      d('px-tabs2', sp('on', 'Próximas'), sp('', 'Minhas'), sp('', 'Calendário'), M ? null : sp('', 'Quadro do mês')),
+      d('px-month', h('b', null, 'Dezembro'), sp('', '4 escalas')),
+      sp('px-week', 'Semana que vem'),
+      d('px-grid',
+        card('QUA', '16', 'Ensaio geral', 'Ensaio · 19:30 – 21:30 · Sala de ensaio', 'Ministro(a) de louvor', 'wait', ['bruno', 'ana', 'carla']),
+        card('SEX', '18', 'Culto da noite', 'Culto · 18:00 – 20:00 · Templo principal', 'Ministro(a) de louvor', 'ok', ['rafael', 'davi']),
+        card('SEG', '21', 'Culto de quarta', 'Culto · 19:30 · Templo principal', 'Violão', 'ok', ['elisa', 'felipe']),
+        card('SEX', '25', 'Culto da manhã', 'Culto · 09:00 · Templo principal', null, null, null)),
+      E.fab);
+
+    // Nova escala (menu)
+    E.optOne = d('px-opt', h('span', { class: 'px-oi c1' }, ic('CalendarPlus', 18)), d('', h('b', null, 'Uma escala'), sp('', 'Passo a passo: dia, músicas, ministro, vozes, músicos e técnica.')), ic('ChevronRight', 18));
+    E.sheetPanel = d('px-sheetp', h('h3', null, 'Nova escala'), E.optOne,
+      d('px-opt', h('span', { class: 'px-oi c2' }, ic('CalendarRange', 18)), d('', h('b', null, 'O mês inteiro'), sp('', 'Cria as escalas do mês pela agenda fixa da igreja.')), ic('ChevronRight', 18)),
+      d('px-opt', h('span', { class: 'px-oi c3' }, ic('Sparkles', 18)), d('', h('b', null, 'Preencher o mês automaticamente'), sp('', 'O app escolhe as pessoas das vagas vazias, equilibrado.')), ic('ChevronRight', 18)),
+      d('px-opt', h('span', { class: 'px-oi c4' }, ic('Users', 18)), d('', h('b', null, 'Equipes fixas'), sp('', 'Equipe A, Equipe B…: escale a equipe inteira com um toque.')), ic('ChevronRight', 18)),
+      d('px-cancel', 'Cancelar'));
+    var sheet = d('px-sheet', d('px-shade'), E.sheetPanel);
+
+    // O passo a passo
+    E.fixed = d('px-chip', ic('Repeat', 14), 'Culto de domingo · Dom 19:00');
+    var fields = [['Tipo', 'Culto'], ['Nome', 'Culto de domingo'], ['Dia', 'Domingo, 20/12'], ['Início', '19:00'], ['Fim', '21:00'], ['Local', 'Templo principal']];
+    E.fields = fields.map(function (f) { return d('px-field', sp('px-fl', f[0]), d('px-fv', sp('', f[1]))); });
+    E.fieldBox = d('px-fields', E.fields);
+    var pQuando = d('px-pane', sp('px-hint', 'Use um horário fixo da igreja ou preencha à mão.'),
+      sp('px-lab', 'Horário fixo da igreja'), d('px-chips', E.fixed, d('px-chip', ic('Repeat', 14), 'Culto de quarta · Qua 19:30'), M ? null : d('px-chip', ic('Repeat', 14), 'Ensaio · Qui 20:00')),
+      E.fieldBox);
+    E.songs = SONGS.map(function (s) {
+      var chk = h('span', { class: 'px-chk' }, h('b'));
+      var row = d('px-row', cover(s[0]), d('px-rt', h('b', null, s[1]), sp('', 'Tom ' + s[2] + ' · ' + s[3])), chk);
+      row._chk = chk; return row;
+    });
+    E.songList = d('px-list', E.songs);
+    var pMusicas = d('px-pane', sp('px-hint', 'Marque as músicas na ordem em que vão ser tocadas.'),
+      d('px-search', ic('Search', 16), 'Buscar música'), E.songList);
+    E.people = [];
+    E.teamIn = d('px-scrollin', TEAM.map(function (g) {
+      return d('px-grp', d('px-gh', ic(g[1], 16), h('b', null, g[0]), sp('px-gc', '')), d('px-list', g[2].map(function (p) {
+        var chk = h('span', { class: 'px-chk sq' }, ic('Check', 14));
+        var row = d('px-row', av(p[0]), d('px-rt', h('b', null, p[1]), sp('', p[2] + '× este mês')), chk);
+        if (p[3]) { row._chk = chk; row._grp = null; E.people.push(row); }
+        return row;
+      })));
+    }));
+    var pEquipe = d('px-pane px-scrollp', sp('px-hint', 'Em cada função aparece só quem toca aquilo.'), d('px-scrollbox', E.teamIn));
+    var pRevisar = d('px-pane', sp('px-hint', 'Confira tudo e publique. Cada pessoa recebe o pedido para confirmar.'),
+      d('px-rev', d('px-rh', ic('CalendarDays', 15), 'Culto de domingo'), h('p', null, 'Culto · Domingo, 20 de dezembro · 19:00 – 21:00'), sp('px-muted', 'Templo principal')),
+      d('px-rev', d('px-rh', ic('ListMusic', 15), 'Músicas (3)'), PICK_SONGS.map(function (i, k) { return h('p', null, (k + 1) + '. ' + SONGS[i][1] + ' · Tom ' + SONGS[i][2]); })),
+      E.revTeam = d('px-rev', d('px-rh', ic('Users', 15), 'Equipe (5 pessoas)'), TEAM.map(function (g) {
+        var who = g[2].filter(function (p) { return p[3]; }).map(function (p) { return p[1]; }).join(', ');
+        return h('p', null, g[0] + ': ' + who);
+      })));
+    var panes = [pQuando, pMusicas, pEquipe, pRevisar], titles = ['Quando e onde', 'Músicas', 'Equipe', 'Revisar'], segs = [1, 2, 5, 7];
+    E.title = h('b', { class: 'px-wt' }, titles[0]);
+    E.bars = [0, 1, 2, 3, 4, 5, 6].map(function () { return h('i', null, h('b')); });
+    E.next = d('px-next', ic('ChevronRight', 18), sp('', 'Próximo'));
+    E.nextTxt = E.next.lastChild;
+    var wiz = d('px-scr px-wiz',
+      d('px-wh', ic('X', 20), d('', sp('px-ws', 'Nova escala'), E.title)),
+      d('px-wbars', E.bars),
+      d('px-wbody', panes),
+      d('px-wfoot', d('px-back', ic('ChevronLeft', 18), 'Voltar'), sp('px-skip', 'Pular'), E.next));
+
+    // A escala publicada, com as respostas chegando
+    E.answers = ANSWERS.map(function (a) {
+      var ok = pill('ok', 'Confirmado'), no = pill('no', 'Não posso'), wait = pill('wait', 'Sem resposta');
+      var row = d('px-row', av(a[0]), d('px-rt', h('b', null, a[0] === 'rafael' ? 'Você' : a[1]), sp('', a[2])), d('px-st', wait, ok, no));
+      row._p = { ok: ok, no: no, wait: wait }; row._a = a; return row;
+    });
+    E.ansList = d('px-list', E.answers);
+    E.count = sp('px-gc', '');
+    var det = d('px-scr px-det',
+      d('px-head', d('', d('px-backl', ic('ArrowLeft', 18), 'Escalas'), h('h1', null, 'Culto de domingo'),
+        sp('px-cl', 'Domingo, 20 de dezembro · 19:00 – 21:00 · Templo principal')), null),
+      d('px-detg',
+        d('px-rev px-people', d('px-rh', ic('Users', 15), 'Pessoas (5)', E.count), E.ansList),
+        d('px-rev', d('px-rh', ic('ListMusic', 15), 'Músicas (3)'), d('px-list', PICK_SONGS.map(function (i) {
+          return d('px-row', cover(SONGS[i][0]), d('px-rt', h('b', null, SONGS[i][1]), sp('', 'Tom ' + SONGS[i][2] + ' · ' + SONGS[i][3])));
+        })))));
+
+    E.detSong = det.querySelector('.px-detg > .px-rev:last-child .px-row');
+
+    // O estúdio: a multitrack aberta, uma faixa por instrumento
+    function wave(ti) {
+      var N = M ? 90 : 160, seed = 7 + ti * 31, out = '', loud = [0.32, 0.55, 1, 0.6, 0.82];
+      function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+      for (var i = 0; i < N; i++) {
+        var t = (i + 0.5) / N * SPAN, pi = 0; for (var k = 0; k < STU_PARTS.length; k++) if (t >= STU_PARTS[k][1]) pi = k;
+        var a = ti === 0 ? (i % 4 === 0 ? 0.55 : 0.18) : STU_TRACKS[ti][3] * loud[pi] * (0.55 + rnd() * 0.45);
+        if (ti === 1 && pi === 0) a = 0.04;
+        if (ti === 5 && pi === 0) a = 0.03;
+        var hgt = Math.max(0.6, a * 18);
+        out += 'M' + (i + 0.18).toFixed(2) + ' ' + (20 - hgt).toFixed(2) + 'h0.64v' + (hgt * 2).toFixed(2) + 'h-0.64z';
+      }
+      return '<svg viewBox="0 0 ' + N + ' 40" preserveAspectRatio="none" aria-hidden="true"><path d="' + out + '" fill="' + STU_TRACKS[ti][2] + '"/></svg>';
+    }
+    E.parts = STU_PARTS.map(function (pt, k) {
+      return h('span', { class: 'px-part c' + k, style: { left: (pt[1] / SPAN * 100) + '%', width: ((pt[2] - pt[1]) / SPAN * 100) + '%' } }, pt[0]);
+    });
+    E.part2 = E.parts[2];
+    var ticks = [0, 10, 20, 30, 40, 50].map(function (t) { return h('i', { style: { left: (t / SPAN * 100) + '%' } }, '0:' + (t < 10 ? '0' : '') + t); });
+    E.trks = []; E.meters = []; E.solos = [];
+    var rows = STU_TRACKS.map(function (tr, ti) {
+      var meter = h('span', { class: 'px-meter' }, h('b')), solo = h('span', { class: 'px-ms s' }, 'S');
+      var row = d('px-trk',
+        d('px-th', h('span', { class: 'px-ti', style: { background: tr[2] } }, ic(tr[1], M ? 13 : 15)),
+          d('px-tn', h('b', null, tr[0]), meter), d('px-mss', h('span', { class: 'px-ms' }, 'M'), solo)),
+        h('div', { class: 'px-lane', html: wave(ti) }));
+      E.trks.push(row); E.meters.push(meter.firstChild); E.solos.push(solo); return row;
+    });
+    E.solo2 = E.solos[SOLO]; E.trk2 = E.trks[SOLO];
+    E.loop = h('span', { class: 'px-loop' });
+    E.head = h('span', { class: 'px-phead' });
+    E.daw = d('px-daw',
+      d('px-ruler', d('px-corner', sp('', 'PARTES')), d('px-rtrack', d('px-ticks', ticks), d('px-parts', E.parts))),
+      d('px-trks', rows), E.loop, E.head);
+    E.time = sp('px-time', '0:00');
+    E.playI = h('span', { class: 'px-pi' }, ic('Play', M ? 22 : 24), ic('Pause', M ? 22 : 24));
+    E.stuPlay = d('px-playb', E.playI);
+    E.rep = d('px-tbtn', ic('Repeat', 18), sp('', 'Repetir'));
+    E.repTxt = sp('px-reptx', '');
+    var stu = d('px-scr px-stu',
+      d('px-sh', d('px-backl', ic('ArrowLeft', 18), M ? 'Escala' : 'Culto de domingo'),
+        d('px-st1', cover(SONGS[2][0]), d('', h('b', { class: 'px-stt' }, SONGS[2][1]), sp('px-cl', 'Tom A · 74 BPM · ' + SONGS[2][3])),
+          M ? null : d('px-chips', d('px-chip sm', ic('Users', 14), 'Vozes para estudar'), d('px-chip sm', ic('FileText', 14), 'Letra')))),
+      M ? null : d('px-tools', [['MousePointer2', 'Cursor', 1], ['Repeat', 'Repetir'], ['Flag', 'Partes'], ['SlidersHorizontal', 'Volume']].map(function (x) {
+        return d('px-tool' + (x[2] ? ' on' : ''), ic(x[0], 15), sp('', x[1]));
+      })),
+      E.daw,
+      d('px-trans', d('px-tl', E.time, sp('px-tot', ' / 4:12'), E.repTxt), d('px-tbtn', ic('SkipBack', 18), M ? null : sp('', 'Início')), E.stuPlay, E.rep,
+        M ? null : d('px-tbtn', ic('SlidersVertical', 18), sp('', 'Mixer'))));
+
+    E.toast = d('px-toast', ic('CircleCheck', 18), 'Escala publicada. A equipe já pode confirmar.');
+    E.note = d('px-note', h('img', { class: 'px-av', alt: '' }), d('', h('b', null, ''), sp('', '')));
+    var tabs = M ? d('px-tabbar', [['House', 'Início'], ['CalendarDays', 'Escalas', 1], ['Library', 'Repertório'], ['Users', 'Banda'], ['CircleUser', 'Eu']].map(function (x) {
+      return d('px-tab' + (x[2] ? ' on' : ''), ic(x[0], 21), sp('', x[1]));
+    })) : null;
+    var status = M ? d('px-status', h('b', null, '09:30'), d('', ic('Wifi', 13), ic('Signal', 13), ic('BatteryFull', 15))) : null;
+    var main = d('px-main', escalas, wiz, det, stu, sheet, tabs);
+    var root = d('px' + (M ? ' m' : ' dk'), side, main);
+    var view = d('px-view' + (M ? ' m' : ''), root, status, E.toast, E.note);
+    var ripple = h('span', { class: 'px-ripple' }), cursor = h('span', { class: 'px-cursor', html: M ? '' :
+      '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M5 2.5v17.2l4.6-4.4 2.9 6.6 2.7-1.2-2.9-6.5h6.3z" fill="#0B1B2B" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>' });
+    view.appendChild(ripple); view.appendChild(cursor);
+
+    var body = M ? h('div', { class: 'rl-phone' }, h('div', { class: 'rl-screen' }, view), h('img', { class: 'rl-frame', src: 'img/demo/moldura.webp', alt: '', draggable: 'false' }))
+      : h('div', { class: 'rl-laptop' }, h('div', { class: 'rl-lid' }, h('div', { class: 'rl-lscreen' }, view)), h('div', { class: 'rl-deck' }));
+    var device = h('div', { class: 'rl-device rl-' + kind, role: 'img', 'aria-label': M
+      ? 'O app do Louvor Studio no celular: montando uma escala passo a passo, do dia e das músicas até publicar, a equipe confirmando e a música aberta no estúdio, com cada instrumento numa faixa.'
+      : 'O Louvor Studio no computador: montando uma escala passo a passo, do dia e das músicas até publicar, a equipe confirmando e a música aberta no estúdio, com cada instrumento numa faixa.' }, body);
+
+    // ---------------- A linha do tempo
+    var Z = M ? 1.28 : 1.32;
+    // Câmera: [tempo, alvo, zoom]. Alvo null = a tela inteira. Entre dois pontos ela desliza; no mesmo alvo, fica parada.
+    var CAM = [[0, null, 1], [1.4, null, 1], [2.7, 'fab', Z], [3.4, 'fab', Z], [4.0, 'sheetPanel', M ? 1.08 : 1.18], [4.7, 'optOne', M ? 1.14 : 1.25], [5.6, null, 1],
+      [6.9, null, 1], [7.7, 'fixed', Z], [8.3, 'fieldBox', M ? 1.1 : 1.15], [9.1, 'fieldBox', M ? 1.1 : 1.15], [9.8, null, 1],
+      [10.5, 'songList', M ? 1.12 : 1.2], [12.6, 'songList', M ? 1.12 : 1.2], [13.2, null, 1],
+      [14.6, null, 1], [15.3, 'pEquipe', M ? 1.1 : 1.18], [20.3, 'pEquipe', M ? 1.1 : 1.18], [20.9, null, 1],
+      [22.2, null, 1], [23.4, 'revTeam', M ? 1.1 : 1.15], [24.4, 'next', Z], [25.9, 'next', Z], [26.8, null, 1],
+      [28.6, null, 1], [29.2, 'ansList', M ? 1.12 : 1.2], [32.6, 'ansList', M ? 1.12 : 1.2], [33.6, null, 1],
+      [41.6, null, 1], [42.4, 'trk2', M ? 1.18 : 1.3], [44.8, 'trk2', M ? 1.18 : 1.3], [45.8, null, 1]];
+    // Cursor: [chega em, alvo, toca?]. Ele sai do alvo anterior a tempo de chegar no próximo.
+    var CUR = [[1.0, 'start'], [2.6, 'fab', 1], [4.2, 'optOne', 1],
+      [7.6, 'fixed', 1], [9.1, 'next', 1],
+      [10.7, 'song2', 1], [11.4, 'song1', 1], [12.1, 'song4', 1], [13.5, 'next', 1],
+      [15.6, 'p0', 1], [16.3, 'p1', 1], [18.3, 'p2', 1], [19.0, 'p3', 1], [19.7, 'p4', 1], [21.2, 'next', 1],
+      [25.2, 'next', 1], [27.4, 'out'], [34.2, 'detSong', 1], [36.0, 'stuPlay', 1], [38.6, 'part2', 1], [41.0, 'solo2', 1], [43.4, 'out']];
+    var TAP = 0.16;   // o toque acontece um pouquinho depois de chegar
+    function tapAt(name) { for (var i = 0; i < CUR.length; i++) if (CUR[i][1] === name && CUR[i][2]) return CUR[i][0] + TAP; return 99; }
+    var T_SHEET = tapAt('fab'), T_WIZ = tapAt('optOne'), T_FILL = tapAt('fixed');
+    var T_PANE = [T_WIZ, CUR[4][0] + TAP, CUR[8][0] + TAP, CUR[14][0] + TAP];
+    var T_SONG = [CUR[5][0] + TAP, CUR[6][0] + TAP, CUR[7][0] + TAP];
+    var T_PEOPLE = [9, 10, 11, 12, 13].map(function (i) { return CUR[i][0] + TAP; });
+    var T_PUB = CUR[15][0] + TAP, T_DET = 27.8;
+    var SCROLL = [16.6, 17.8];
+    var T_STU = tapAt('detSong'), T_PLAY = tapAt('stuPlay'), T_LOOP = tapAt('part2'), T_SOLO = tapAt('solo2');
+    var LOOP = STU_PARTS[2];
+    /** Onde a música está (segundos) no momento T do passeio: toca a partir do play e, depois do toque no Refrão, repete ele. */
+    function songAt(T) {
+      if (T < T_PLAY) return 0;
+      if (T < T_LOOP) return T - T_PLAY;
+      return LOOP[1] + (T - T_LOOP) % (LOOP[2] - LOOP[1]);
+    }
+    function mmss(x) { x = Math.floor(x); return Math.floor(x / 60) + ':' + (x % 60 < 10 ? '0' : '') + x % 60; }   // a lista da equipe desce sozinha entre esses tempos
+
+    var S = { s: 1, z: 1, w: 0, h: 0, W: 0, H: 0, tx: 0, ty: 0 };
+    function target(name) {
+      if (name === 'start') return [S.w * 0.62, S.h * 0.55];
+      if (name === 'out') return [S.w * 0.9, S.h * 1.1];
+      var isSong = /^song\d$/.test(name);
+      var el = isSong ? E.songs[+name.slice(4)]._chk : name[0] === 'p' && name.length === 2 ? E.people[+name[1]]._chk
+        : name === 'pEquipe' ? pEquipe : E[name];
+      var r = el.getBoundingClientRect(), R = root.getBoundingClientRect(), k = R.width / S.w || 1;
+      return [(r.left - R.left + r.width / 2) / k, (r.top - R.top + r.height / 2) / k];
+    }
+    function cam(T) {
+      var i = 0; while (i < CAM.length - 1 && CAM[i + 1][0] <= T) i++;
+      var a = CAM[i], b = CAM[Math.min(i + 1, CAM.length - 1)];
+      var pa = a[1] ? target(a[1]) : [S.w / 2, S.h / 2], pb = b[1] ? target(b[1]) : [S.w / 2, S.h / 2];
+      var k = b === a ? 0 : eio((T - a[0]) / (b[0] - a[0]));
+      return [lerp(pa[0], pb[0], k), lerp(pa[1], pb[1], k), lerp(a[2], b[2], k)];
+    }
+    function cur(T) {
+      var i = 0; while (i < CUR.length - 1 && CUR[i + 1][0] <= T) i++;
+      var a = CUR[i], b = CUR[i + 1];
+      var pa = target(a[1]);
+      if (!b || T < a[0]) return pa;
+      var travel = Math.min(0.75, (b[0] - a[0]) * 0.7), k = eio((T - (b[0] - travel)) / travel);
+      if (k <= 0) return pa;
+      var pb = target(b[1]);
+      return [lerp(pa[0], pb[0], k), lerp(pa[1], pb[1], k)];
+    }
+    // Entrada e saída de uma camada: devolve 0..1 de presença e o sentido.
+    function life(T, tin, tout, dur) { return Math.min(eout((T - tin) / dur), 1 - eout((T - tout) / dur)); }
+    var cache = new Map();
+    function setCls(el, cls, on) { var key = cls; var m = cache.get(el) || {}; if (m[key] !== on) { m[key] = on; cache.set(el, m); el.classList.toggle(cls, on); } }
+    function setTxt(el, t) { if (el.textContent !== t) el.textContent = t; }
+
+    function measure() {
+      S.W = view.offsetWidth; S.H = view.offsetHeight;   // tamanho real, sem o encolhimento da abertura
+      S.s = M ? S.W / 380 : Math.min(S.H / 780, S.W / 1100);
+      S.w = S.W / S.s; S.h = S.H / S.s;
+      root.style.width = S.w + 'px'; root.style.height = S.h + 'px';
+    }
+    var sized = false;
+    function draw(T) {
+      if (!sized || Math.abs(view.offsetWidth - S.W) > 0.5 || Math.abs(view.offsetHeight - S.H) > 0.5) { measure(); sized = true; }
+      // Estados (tudo pelo T: rolar para trás desfaz)
+      var sh = life(T, T_SHEET, T_WIZ + 0.1, 0.35);
+      sheet.style.opacity = sh.toFixed(3); sheet.style.visibility = sh > 0.001 ? 'visible' : 'hidden';
+      E.sheetPanel.style.transform = M ? 'translateY(' + ((1 - sh) * 40).toFixed(1) + '%)' : 'translateY(' + ((1 - sh) * 24).toFixed(1) + 'px) scale(' + (0.96 + sh * 0.04).toFixed(3) + ')';
+      var wz = life(T, T_WIZ, T_DET, 0.45), dt = eout((T - T_DET) / 0.45), es = 1 - eout((T - T_WIZ) / 0.45);
+      escalas.style.opacity = es.toFixed(3); escalas.style.visibility = es > 0.001 ? 'visible' : 'hidden';
+      wiz.style.opacity = wz.toFixed(3); wiz.style.visibility = wz > 0.001 ? 'visible' : 'hidden';
+      wiz.style.transform = 'translateX(' + ((T < T_DET ? 1 - wz : -(1 - wz)) * 48).toFixed(1) + 'px)';
+      var su = eout((T - T_STU) / 0.45);
+      dt = Math.min(dt, 1 - su);
+      det.style.opacity = dt.toFixed(3); det.style.visibility = dt > 0.001 ? 'visible' : 'hidden';
+      det.style.transform = 'translateX(' + ((T < T_STU ? 1 - dt : -(1 - dt)) * 48).toFixed(1) + 'px)';
+      stu.style.opacity = su.toFixed(3); stu.style.visibility = su > 0.001 ? 'visible' : 'hidden';
+      stu.style.transform = 'translateX(' + ((1 - su) * 48).toFixed(1) + 'px)';
+      if (su > 0.001) {
+        var playing = T >= T_PLAY, looping = T >= T_LOOP, solo = T >= T_SOLO, mt = songAt(T);
+        setCls(E.stuPlay, 'on', playing);
+        setTxt(E.time, mmss(mt));
+        setCls(E.rep, 'on', looping); setCls(E.part2, 'on', looping);
+        setTxt(E.repTxt, looping ? 'Repetindo o Refrão' : '');
+        E.loop.style.opacity = looping ? 1 : 0;
+        E.loop.style.left = 'calc(var(--hw) + (100% - var(--hw)) * ' + (LOOP[1] / SPAN).toFixed(4) + ')';
+        E.loop.style.width = 'calc((100% - var(--hw)) * ' + ((LOOP[2] - LOOP[1]) / SPAN).toFixed(4) + ')';
+        E.head.style.left = 'calc(var(--hw) + (100% - var(--hw)) * ' + (mt / SPAN).toFixed(4) + ')';
+        var pi = 0; for (var q = 0; q < STU_PARTS.length; q++) if (mt >= STU_PARTS[q][1]) pi = q;
+        var loudP = [0.35, 0.6, 1, 0.65, 0.85][pi];
+        E.trks.forEach(function (r, i) {
+          var heard = !solo || i === SOLO;
+          setCls(r, 'dim', !heard); setCls(E.solos[i], 'on', solo && i === SOLO);
+          var lv = playing && heard ? (i === 0 ? 0.5 + 0.4 * Math.max(0, Math.cos(mt * Math.PI * 2 * 74 / 60))
+            : STU_TRACKS[i][3] * loudP * (0.6 + 0.4 * Math.abs(Math.sin(T * 7.3 + i * 1.7) * Math.sin(T * 3.1 + i)))) : 0;
+          if ((i === 1 || i === 5) && mt < 6) lv *= 0.1;
+          E.meters[i].style.transform = 'scaleX(' + Math.min(1, lv).toFixed(3) + ')';
+        });
+      }
+      if (tabs) { var tb = Math.max(es, dt); tabs.style.opacity = tb.toFixed(3); tabs.style.transform = 'translateY(' + ((1 - tb) * 100).toFixed(0) + '%)'; }
+      var pi = 0; for (var i = 1; i < 4; i++) if (T >= T_PANE[i]) pi = i;
+      panes.forEach(function (p, i) {
+        var a = i === 0 ? 1 : eout((T - T_PANE[i]) / 0.4), b = i < 3 ? eout((T - T_PANE[i + 1]) / 0.4) : 0;
+        var o = Math.min(a, 1 - b);
+        p.style.opacity = o.toFixed(3); p.style.visibility = o > 0.001 ? 'visible' : 'hidden';
+        p.style.transform = 'translateX(' + ((1 - a) * 40 - b * 40).toFixed(1) + 'px)';
+      });
+      setTxt(E.title, titles[pi]);
+      var segOn = segs[pi];
+      E.bars.forEach(function (b, i) { setCls(b, 'on', i < segOn); });
+      setTxt(E.nextTxt, pi === 3 ? 'Publicar escala' : 'Próximo'); setCls(E.next, 'pub', pi === 3);
+      setCls(E.fixed, 'on', T >= T_FILL);
+      E.fields.forEach(function (f, i) { setCls(f, 'on', T >= T_FILL + 0.12 + i * 0.09); });
+      PICK_SONGS.forEach(function (si, k) { var on = T >= T_SONG[k]; setCls(E.songs[si], 'on', on); setTxt(E.songs[si]._chk.firstChild, on ? String(k + 1) : ''); });
+      E.people.forEach(function (r, k) { setCls(r, 'on', T >= T_PEOPLE[k]); });
+      var sc = eio((T - SCROLL[0]) / (SCROLL[1] - SCROLL[0]));
+      var box = pEquipe.lastChild, maxs = Math.max(0, E.teamIn.offsetHeight - box.offsetHeight);
+      E.teamIn.style.transform = 'translateY(' + (-sc * maxs).toFixed(1) + 'px)';
+      var pub = T >= T_PUB; setCls(proxNew, 'on', pub);
+      var to = life(T, T_PUB + 0.1, T_PUB + 2.2, 0.3);
+      E.toast.style.opacity = to.toFixed(3); E.toast.style.transform = 'translate(-50%,' + ((1 - to) * 16).toFixed(1) + 'px)';
+      var nOk = 0, last = null;
+      E.answers.forEach(function (r) {
+        var a = r._a, done = T >= a[3], st = !done ? 'wait' : a[4] ? 'ok' : 'no';
+        setCls(r._p.wait, 'on', st === 'wait'); setCls(r._p.ok, 'on', st === 'ok'); setCls(r._p.no, 'on', st === 'no');
+        if (done && a[4]) nOk++;
+        if (done && a[3] > 0 && (!last || a[3] > last[3])) last = a;
+      });
+      setTxt(E.count, nOk + ' de 5 confirmaram');
+      var nt = last ? life(T, last[3], T_DET + 99, 0.3) * (1 - eout((T - 33.6) / 0.4)) : 0;
+      if (last && E.note._who !== last[0]) {
+        E.note._who = last[0]; E.note.firstChild.src = PX + 'p-' + last[0] + '.webp';
+        E.note.lastChild.firstChild.textContent = last[1] + (last[4] ? ' confirmou' : ' não pode neste dia');
+        E.note.lastChild.lastChild.textContent = 'Culto de domingo · ' + last[2];
+      }
+      var nk = last ? eout((T - last[3]) / 0.35) : 0;
+      E.note.style.opacity = (last ? nt : 0).toFixed(3); E.note.style.transform = 'translateY(' + ((1 - nk) * -14).toFixed(1) + 'px)';
+
+      // Câmera (nunca mostra a borda: anda só o que a ampliação deixa)
+      var c = REDUCE ? [S.w / 2, S.h / 2, 1] : cam(T), z = c[2];
+      var k = S.s * z;
+      var tx = Math.max(S.W * (1 - z), Math.min(0, S.W / 2 - k * c[0]));
+      var ty = Math.max(S.H * (1 - z), Math.min(0, S.H / 2 - k * c[1]));
+      root.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + k.toFixed(4) + ')';
+      S.z = z; S.tx = tx; S.ty = ty;
+
+      // Cursor e toque (em cima da câmera, sempre do mesmo tamanho)
+      var vis = REDUCE ? 0 : life(T, CUR[0][0] - 0.4, CUR[CUR.length - 1][0] - 0.5, 0.4);
+      var p = cur(T), x = tx + k * p[0], y = ty + k * p[1];
+      var press = 0, rp = -1, rpos = null;
+      for (var j = 0; j < CUR.length; j++) if (CUR[j][2]) {
+        var dtp = T - (CUR[j][0] + TAP);
+        if (Math.abs(dtp) < 0.12) press = Math.max(press, 1 - Math.abs(dtp) / 0.12);
+        if (dtp >= 0 && dtp < 0.55) { rp = dtp / 0.55; rpos = target(CUR[j][1]); }
+      }
+      cursor.style.opacity = vis.toFixed(3);
+      // No celular, quando o dedo desce para a parte de baixo (onde fica o texto), o texto se recolhe.
+      if (M) { var vb = view.getBoundingClientRect(); api.low = vis * clamp((vb.top + y - (innerHeight - 290)) / 90); }
+      cursor.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + (1 - press * 0.16).toFixed(3) + ')';
+      if (rp >= 0 && vis > 0.01) {
+        ripple.style.opacity = (1 - rp).toFixed(3);
+        ripple.style.transform = 'translate(' + (tx + k * rpos[0]).toFixed(1) + 'px,' + (ty + k * rpos[1]).toFixed(1) + 'px) scale(' + (0.4 + eout(rp) * 1.1).toFixed(3) + ')';
+      } else ripple.style.opacity = 0;
+    }
+
+    var marks = TSTEP.map(function (t) { return OPEN + t / TEND * (PEND - OPEN); });
+    marks.unshift(0);
+    var api = {
+      el: device, marks: marks, low: 0,
+      active: function () { return device.offsetWidth > 0; },
+      /** Desenha o momento p (0 a 1) da rolagem; devolve a etapa do texto. */
+      at: function (p) {
+        var T = Math.max(0, (p - OPEN) / (PEND - OPEN)) * TEND;
+        draw(Math.min(T, TEND));
+        if (p < OPEN) return 0;
+        var st = 1; for (var i = 1; i < TSTEP.length; i++) if (T >= TSTEP[i]) st = i + 1;
+        return st;
+      }
+    };
+    return api;
+  }
+
+  function reel() {
+    var decks = [passeio('site'), passeio('and')];
+    var ctas = function () {
+      return h('div', { class: 'ctas' },
+        U.btn('Criar minha conta', 'UserPlus', function () { goEntry('criar'); }),
+        U.btn2('Entrar', 'LogIn', function () { goEntry('entrar'); }));
+    };
+    var open = h('div', { class: 'rl-open' }, h('div', { class: 'wrap' }, h('div', { class: 'rl-openin' },
+      h('h1', null, 'Seja ', h('span', { style: { whiteSpace: 'nowrap' } }, 'bem-vindo'), ' ao Louvor Studio.'),
+      h('p', { class: 'rl-sub' }, REEL_OPEN.p),
+      ctas(),
+      h('div', { class: 'facts' },
+        h('span', null, ic('Check', 16), 'Tem plano grátis'),
+        h('span', null, ic('MonitorSmartphone', 16), 'No celular e no computador'),
+        h('span', null, ic('Smartphone', 16), 'App para iPhone e Android')),
+      h('span', { class: 'rl-hint' }, ic('ArrowDown', 16), 'Role para começar o passeio'))));
+    var copies = REEL_TEXT.map(function (s, i) {
+      if (!i) return h('div', { class: 'rl-copy' });
+      return h('div', { class: 'rl-copy', 'aria-hidden': 'true' },
+        h('span', { class: 'rl-kick' }, 'Escalas · ' + s.k), h('h2', null, s.h), h('p', null, s.p), s.fim ? ctas() : null);
+    });
+    var bars = REEL_TEXT.slice(1).map(function () { return h('i', null, h('b')); });
+    var prog = h('div', { class: 'rl-prog', 'aria-hidden': 'true' }, bars);
+    var card = h('div', { class: 'rl-card' }, prog, h('div', { class: 'rl-stack' }, copies));
+    var guide = h('div', { class: 'rl-guide' }, card);
+    // Aviso para continuar: aparece quando a pessoa para no meio do passeio e some assim que ela rola.
+    var nudge = h('div', { class: 'rl-nudge', 'aria-hidden': 'true' }, ic('ChevronsDown', 16), 'Continue rolando');
+    var idle = 0;
+    var pin = h('div', { class: 'rl-pin' },
+      h('div', { class: 'rl-bg', 'aria-hidden': 'true' }, h('img', { src: 'img/hero-banda-960.webp', alt: '' })),
+      decks[0].el, decks[1].el, open, guide, nudge);
+    var sec = h('section', { class: 'reel', id: 'comeco', 'aria-label': 'Um passeio pelo Louvor Studio: como montar uma escala' }, pin);
+    var head = null;
+
+    var curStep = -1, want = 0, now = -1, last = 0, running = false;
+    var TAU = REDUCE ? 0 : 700;   // ms: quanto a animação "desliza" depois que a rolagem para
+    function raw() { var rc = sec.getBoundingClientRect(), span = rc.height - innerHeight; return clamp(-rc.top / (span || 1)); }
+    function draw(p) {
+      var d = decks[0].active() ? decks[0] : decks[1];
+      var st = d.at(p);
+      card.style.opacity = (1 - d.low).toFixed(3); card.style.transform = d.low ? 'translateY(' + (d.low * 36).toFixed(1) + 'px)' : '';
+      if (st !== curStep) {
+        copies.forEach(function (c, k) { c.classList.toggle('on', k === st); c.setAttribute('aria-hidden', k === st ? 'false' : 'true'); });
+        curStep = st;
+      }
+      bars.forEach(function (b, k) {
+        var a = d.marks[k + 1], e = k + 2 < d.marks.length ? d.marks[k + 2] : PEND;
+        b.firstChild.style.transform = 'scaleX(' + clamp((p - a) / (e - a)).toFixed(3) + ')';
+      });
+      var t = clamp(p / OPEN), e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      sec.style.setProperty('--t', t.toFixed(3)); sec.style.setProperty('--e', e.toFixed(3));
+      sec.classList.toggle('started', p > OPEN * 0.85);
+    }
+    function tick(ts) {
+      if (!sec.isConnected) { running = false; return; }
+      var dt = Math.min(64, ts - (last || ts)); last = ts;
+      now = now < 0 || !TAU ? want : now + (want - now) * (1 - Math.exp(-dt / TAU));
+      if (Math.abs(want - now) < 0.00003) now = want;
+      draw(now);
+      if (now !== want) requestAnimationFrame(tick); else { running = false; last = 0; }
+    }
+    function onScroll() {
+      if (!sec.isConnected) { removeEventListener('scroll', onScroll); removeEventListener('resize', onResize); if (head) head.classList.remove('rl-away'); return; }
+      want = raw();
+      // Durante o passeio a barra de cima sai, para a tela ficar inteira; volta no fim.
+      head = head || document.querySelector('.site-top');
+      if (head) head.classList.toggle('rl-away', want > OPEN * 0.5 && want < 0.985);
+      if (!running) { running = true; requestAnimationFrame(tick); }
+      nudge.classList.remove('on'); clearTimeout(idle);
+      if (want > OPEN * 0.85 && want < PEND - 0.01) idle = setTimeout(function () { if (sec.isConnected) nudge.classList.add('on'); }, 1400);
+    }
+    function onResize() { now = -1; onScroll(); }
+    addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onResize);
+    requestAnimationFrame(function () { now = -1; onScroll(); });
+    return sec;
+  }
+
+  /** Proposta 2: o topo claro (título, botões) e, logo abaixo, o notebook com a escala que anda com a rolagem. */
+  function heroLaptop() {
+    var decks = [passeio('site'), passeio('and')];
+    var copies = REEL_TEXT.map(function (s, i) {
+      if (!i) return h('div', { class: 'rl-copy on' }, h('h2', null, 'Veja uma escala sendo montada.'), h('p', null, 'Aperte o play: em menos de um minuto você vê a escala do começo ao fim, a equipe confirmando e a música aberta no estúdio.'));
+      return h('div', { class: 'rl-copy', 'aria-hidden': 'true' }, h('h2', null, s.h), h('p', null, s.p));
+    });
+    var bars = REEL_TEXT.slice(1).map(function () { return h('i', null, h('b')); });
+    var card = h('div', { class: 'rl-card' }, h('div', { class: 'rl-prog', 'aria-hidden': 'true' }, bars), h('div', { class: 'rl-stack' }, copies));
+    var guide = h('div', { class: 'rl-guide', 'aria-live': 'polite' }, card);
+    var playIc = h('span', { class: 'hx-playic' }, ic('Play', 30));
+    var playTx = h('span', { class: 'hx-playtx' }, 'Ver como funciona');
+    var play = h('button', { type: 'button', class: 'hx-play', 'aria-label': 'Tocar a demonstração' }, playIc, playTx);
+    var dev = h('div', { class: 'hx-dev' }, decks[0].el, decks[1].el, play);
+    var stage = h('div', { class: 'hx-stage', id: 'como-funciona' }, guide, dev);
+    var topo = h('div', { class: 'hx-top wrap' },
+      h('span', { class: 'hx-pill' }, h('b', null, 'Grátis'), 'Tem plano grátis para a sua banda'),
+      h('h1', null, 'A escala organizada.', h('br'), h('span', { class: 'hx-em' }, 'A multitrack na mão.')),
+      h('p', { class: 'hx-sub' }, 'Monte a escala em poucos toques, cada um confirma pelo celular e ensaia a sua parte em casa, com cada instrumento da multitrack separado.'),
+      h('div', { class: 'ctas' },
+        U.btn('Criar minha conta', 'UserPlus', function () { goEntry('criar'); }),
+        U.btn2('Ver como funciona', 'Play', function () {
+          stage.scrollIntoView({ behavior: REDUCE ? 'auto' : 'smooth', block: 'start' });
+          if (state !== 'play') setTimeout(start, REDUCE ? 0 : 500);
+        })),
+      h('p', { class: 'hx-also' }, ic('MonitorSmartphone', 16), 'No navegador, no iPhone e no Android'));
+    var sec = h('section', { class: 'hx', id: 'comeco', 'aria-label': 'Louvor Studio: escala organizada e multitrack para ensaiar' },
+      h('div', { class: 'hx-sky', 'aria-hidden': 'true' }), topo, stage);
+
+    // O passeio toca no tempo real (TEND segundos) só depois do play; pausa ao tocar de novo ou ao sair da tela.
+    var T = 0, state = 'idle', last = 0, curStep = -1, seen = true;
+    function pOf(t) { return OPEN + t / TEND * (PEND - OPEN); }
+    function draw() {
+      var d = decks[0].active() ? decks[0] : decks[1];
+      var p = state === 'idle' ? 0 : pOf(T);
+      var st = state === 'idle' ? 0 : Math.max(1, d.at(p));
+      if (state === 'idle') d.at(0);
+      if (st !== curStep) {
+        copies.forEach(function (c, k) { c.classList.toggle('on', k === st); c.setAttribute('aria-hidden', k === st ? 'false' : 'true'); });
+        curStep = st;
+      }
+      bars.forEach(function (b, k) {
+        var a = d.marks[k + 1], e = k + 2 < d.marks.length ? d.marks[k + 2] : PEND;
+        b.firstChild.style.transform = 'scaleX(' + (state === 'idle' ? 0 : clamp((p - a) / (e - a))).toFixed(3) + ')';
+      });
+    }
+    function setState(s) {
+      state = s; sec.dataset.state = s;
+      var lbl = s === 'play' ? 'Pausar a demonstração' : s === 'end' ? 'Ver de novo' : 'Tocar a demonstração';
+      play.setAttribute('aria-label', lbl);
+      playIc.replaceChildren(ic(s === 'play' ? 'Pause' : s === 'end' ? 'RotateCcw' : 'Play', 30));
+      playTx.textContent = s === 'end' ? 'Ver de novo' : s === 'pause' ? 'Continuar' : 'Ver como funciona';
+    }
+    function tick(ts) {
+      if (!sec.isConnected || state !== 'play') return;
+      var dt = Math.min(64, ts - (last || ts)); last = ts;
+      if (seen) T += dt / 1000;
+      if (T >= TEND) { T = TEND; draw(); setState('end'); return; }
+      draw(); requestAnimationFrame(tick);
+    }
+    function start() {
+      if (state === 'end' || state === 'idle') T = REDUCE ? TEND : 0;
+      setState('play'); last = 0; draw();
+      if (REDUCE) { setState('end'); return; }
+      requestAnimationFrame(tick);
+    }
+    play.addEventListener('click', function () { if (state === 'play') setState('pause'); else start(); });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (es) { seen = es[0].isIntersecting; last = 0; }, { threshold: 0.25 }).observe(dev);
+    }
+    setState('idle');
+    addEventListener('resize', function () { if (sec.isConnected) draw(); });
+    requestAnimationFrame(draw);
+    return sec;
+  }
+
   function escalaDemo() {
     var NAMES = ['e01', 'e02', 'e03', 'e04', 'e05', 'e06', 'e07', 'e08', 'e09', 'e10', 'e11', 'e12', 'e13', 'e14', 'e15', 'e16', 'e17'];
     var d = shotFrame('Montando uma escala no site: o horário fixo da igreja, as músicas na ordem, o ministro, as vozes, os músicos, revisar e publicar.', NAMES);

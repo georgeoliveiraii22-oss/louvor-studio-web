@@ -201,6 +201,8 @@
     var me = L.uid();
     var mine = L.peopleOf(s, me);
     var can = L.perm.schedule();
+    // Músicas da escala: quem monta escalas ou quem pode adicionar músicas (0071). Quem canta continua com quem monta.
+    var canSongs = can || L.perm.songs();
     var unread = S.unread[s.id] || 0;
     var root = h('div', { class: 'screen' });
 
@@ -273,7 +275,7 @@
       songsPanel.appendChild(U.bar(f, f >= 0.99 ? 'var(--ok)' : null));
       if (mine.length) songsPanel.appendChild(U.body('Ensaiou uma música? Toque em Ensaiei nela.', 'var(--muted)', 12));
     }
-    if (!s.songs.length) songsPanel.appendChild(U.body(can ? 'Nenhuma música ainda. Adicione as que a banda vai ensaiar.' : 'O líder ainda não escolheu as músicas.', 'var(--muted)', 13));
+    if (!s.songs.length) songsPanel.appendChild(U.body(canSongs ? 'Nenhuma música ainda. Adicione as que a banda vai ensaiar.' : 'O líder ainda não escolheu as músicas.', 'var(--muted)', 13));
     s.songs.forEach(function (ss, i) {
       var pr = L.project(ss.project_id);
       if (!pr) return;
@@ -285,7 +287,7 @@
         L.menu(more, [
           multi ? ['Headphones', 'Ouvir no estúdio', function () { L.go({ name: 'studio', id: pr.id }); }] : null,
           ['Music2', 'Ver a ficha da música', function () { L.songSheet(pr.id, { ids: s.songIds, i: i }); }],
-          can ? ['Music4', 'Tom neste dia', function () { keyDialog(s, pr); }] : null,
+          canSongs ? ['Music4', 'Tom neste dia', function () { keyDialog(s, pr); }] : null,
           can ? ['Mic', ss.singer ? 'Trocar quem canta' : 'Quem canta', function () { singerDialog(s, pr, ss); }] : null
         ]);
       });
@@ -300,7 +302,7 @@
         mine.length ? h('button', { class: 'readychip' + (ready ? ' on' : ''), onclick: function (e) { e.stopPropagation(); D.toggleReady(s.id, pr.id); } }, ready ? ic('Check', 14) : null, ready ? 'Ensaiei' : 'Ensaiei?') : null,
         more));
     });
-    if (can) songsPanel.appendChild(U.btn2('Adicionar', 'Plus', function () { L.go({ name: 'songpick', id: s.id }); }, { full: true }));
+    if (canSongs) songsPanel.appendChild(U.btn2('Adicionar', 'Plus', function () { L.go({ name: 'songpick', id: s.id }); }, { full: true }));
     // Playlist no YouTube com as músicas da escala, na ordem, pelo link da versão de cada uma
     // (youtube.com/watch_videos: o YouTube monta a lista na hora, sem login). Igual no Android e no iPhone.
     var ytIds = (s.songIds || []).map(function (pid) { var pr = L.project(pid); return pr && U.youtubeId(pr.version_url); }).filter(Boolean);

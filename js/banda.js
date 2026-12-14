@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.44.1', [
+      'Quem pode adicionar músicas agora também põe músicas na escala, tira, muda a ordem e o tom do dia.'
+    ]],
     ['1.43.0', [
       'Estúdio › Tom e andamento (ícone do velocímetro, no alto): ensaie mais devagar ou em outro tom, só para você. Click, guia, bateria e percussão continuam no tom original.',
     ]],

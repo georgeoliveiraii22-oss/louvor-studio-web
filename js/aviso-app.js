@@ -1,5 +1,5 @@
 // Louvor Studio (site) — aviso "Já disponível para iPhone e Android" (iPhone em 30/11/2026; Android na Play em 03/12/2026).
-// Aparece uma vez por aparelho para quem abre o site (com ou sem conta), num cartão discreto no canto que não tampa o uso.
+// Aparece uma vez por aparelho, só depois que a pessoa entrou na conta (13/12/2026: na página de entrada atrapalhava), num cartão discreto no canto.
 //  * iPhone/iPad: botão "Baixar na App Store".  * Android: botão "Baixar na Google Play".
 //  * Computador: QR code da App Store e o link da Google Play.  Não aparece no site instalado na tela inicial do iPhone.
 // A chave mudou para _v2 no lançamento do Android: quem já tinha fechado o aviso do iPhone vê o novo uma vez.
@@ -61,7 +61,14 @@
 
   L.avisoApp = mostrar;
 
-  // Um pouco depois de abrir, para não brigar com a primeira tela.
-  function agendar() { setTimeout(mostrar, 2500); }
+  // Só com a conta aberta: confere a cada 2 s e mostra 2,5 s depois de entrar, para não brigar com a primeira tela.
+  function agendar() {
+    if (visto()) return;
+    var t = setInterval(function () {
+      if (!(L.S && L.S.loggedIn)) return;
+      clearInterval(t);
+      setTimeout(function () { if (L.S && L.S.loggedIn) mostrar(); }, 2500);
+    }, 2000);
+  }
   if (document.readyState === 'complete') agendar(); else window.addEventListener('load', agendar);
 })();
