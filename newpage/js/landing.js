@@ -32,128 +32,6 @@
       h('img', { src: src, alt: alt, loading: 'lazy', width: '1440', height: '900' })), Object.assign({ cls: 'winwrap' }, o || {}));
   }
 
-  // A semana de uma banda = uma multitrack: cada pessoa é uma faixa colorida, o cursor do estúdio anda
-  // pela semana conforme a página rola, cada momento acende quando o cursor passa e, no domingo, todas as
-  // faixas se juntam no culto. São situações do dia a dia, não depoimentos (o usuário escolheu não inventar avaliações).
-  var FAIXAS = [
-    { nome: 'Líder', cor: '#FFB547' },
-    { nome: 'Vocal', cor: '#63D4FF' },
-    { nome: 'Bateria', cor: '#34D399' },
-    { nome: 'Teclado', cor: '#A78BFA' },
-    { nome: 'Contralto', cor: '#5B8CFF' }
-  ];
-  // [faixa, posição na semana (0–100), dia, hora, ícone, cena, recurso do app]
-  var MOMENTOS = [
-    [0, 6, 'Segunda', '21h10', 'CalendarDays', 'Criou as escalas do mês inteiro de uma vez, pela agenda fixa da igreja.', 'Agenda do mês'],
-    [1, 21, 'Terça', '23h40', 'Repeat', 'Com as crianças dormindo, repetiu o refrão no fone até a segunda voz sair sem pensar.', 'Repetir uma parte'],
-    [2, 36, 'Quarta', '12h15', 'CalendarCheck', 'No almoço, marmita na mão: tocou em Confirmar e voltou pro serviço.', 'Confirmar num toque'],
-    [3, 51, 'Quinta', '18h20', 'CloudDownload', 'Baixou as músicas da escala para ouvir no ônibus, sem gastar internet.', 'Música no celular'],
-    [4, 66, 'Sexta', '22h05', 'Users', 'Música nova: aprendeu a contralto com a voz que o líder já liberou.', 'Vozes por naipe'],
-    [0, 80, 'Sábado', '20h00', 'Megaphone', 'Fixou o recado no mural: todo mundo às 17h30 para a passagem de som.', 'Mural da banda']
-  ];
-  var CULTO = ['Domingo', '19h00', 'Todo mundo chega sabendo a música, o tom e onde entra. Sobra tempo para orar juntos antes de subir.'];
-  var LANE_Y = [10, 30, 50, 70, 90];
-  var JUNTA = 84; // onde as faixas começam a se juntar
-
-  function semana() {
-    var NS = 'http://www.w3.org/2000/svg';
-    function linhas(cls) {
-      var s = document.createElementNS(NS, 'svg');
-      s.setAttribute('viewBox', '0 0 100 100');
-      s.setAttribute('preserveAspectRatio', 'none');
-      s.setAttribute('class', 'linhas ' + cls);
-      s.setAttribute('aria-hidden', 'true');
-      FAIXAS.forEach(function (f, i) {
-        var y = LANE_Y[i];
-        var p = document.createElementNS(NS, 'path');
-        p.setAttribute('d', 'M0 ' + y + ' H' + JUNTA + ' C' + (JUNTA + 9) + ' ' + y + ' ' + (JUNTA + 7) + ' 50 100 50');
-        p.setAttribute('stroke', f.cor);
-        p.setAttribute('vector-effect', 'non-scaling-stroke');
-        s.appendChild(p);
-      });
-      return s;
-    }
-    var base = linhas('base'), viva = linhas('viva');
-    var cursor = h('span', { class: 'cursor', 'aria-hidden': 'true' });
-    var nos = MOMENTOS.map(function (m, i) {
-      var f = FAIXAS[m[0]];
-      return h('button', { class: 'no', type: 'button', style: { left: m[1] + '%', top: LANE_Y[m[0]] + '%', '--c': f.cor },
-        'aria-label': m[2] + ', ' + m[3] + ', ' + f.nome + ': ' + m[5], onclick: function () { mostrar(i, true); } }, ic(m[4], 16));
-    });
-    var culto = h('button', { class: 'no culto', type: 'button', style: { left: '100%', top: '50%' }, 'aria-label': 'Domingo: o culto',
-      onclick: function () { mostrar(MOMENTOS.length, true); } }, ic('AudioLines', 20));
-    var dias = h('div', { class: 'dias', 'aria-hidden': 'true' },
-      MOMENTOS.map(function (m) { return h('span', { style: { left: m[1] + '%' } }, m[2].slice(0, 3)); })
-        .concat([h('span', { class: 'dom', style: { left: '100%' } }, 'Dom')]));
-    var trilha = h('div', { class: 'trilha' }, base, viva, nos, culto, cursor);
-    var nomes = h('div', { class: 'nomes', 'aria-hidden': 'true' }, FAIXAS.map(function (f, i) {
-      return h('span', { style: { top: LANE_Y[i] + '%', '--c': f.cor } }, h('i'), f.nome);
-    }));
-
-    // A legenda: a cena do momento em que o cursor está, na cor da faixa.
-    var leg = h('div', { class: 'legenda', 'aria-live': 'polite' });
-    var atual = -2, fixoEm = null, pAgora = 0;
-    function conteudo(i) {
-      if (i < 0) return [h('div', { class: 'lq' }, h('b', null, 'Segunda de manhã'), h('span', null, 'a semana começa')),
-        h('p', null, 'Cada um tem trabalho, casa, família. Role a página e veja a semana da banda andar até o culto.')];
-      if (i >= MOMENTOS.length) return [h('div', { class: 'lq' }, h('b', null, CULTO[0]), h('span', { class: 'mono' }, CULTO[1]), h('span', { class: 'quem' }, 'A banda toda')),
-        h('p', { class: 'big' }, 'O culto.'), h('p', null, CULTO[2])];
-      var m = MOMENTOS[i], f = FAIXAS[m[0]];
-      return [h('div', { class: 'lq' }, h('span', { class: 'li' }, ic(m[4], 20)), h('b', null, m[2]), h('span', { class: 'mono' }, m[3]), h('span', { class: 'quem' }, f.nome)),
-        h('p', null, m[5]), h('span', { class: 'rec' }, ic('Check', 15), 'No app: ' + m[6])];
-    }
-    function mostrar(i, porToque) {
-      if (porToque) fixoEm = pAgora;
-      if (i === atual) return;
-      atual = i;
-      var cor = i < 0 ? 'var(--accent)' : i >= MOMENTOS.length ? 'var(--accent-light)' : FAIXAS[MOMENTOS[i][0]].cor;
-      leg.style.setProperty('--c', cor);
-      leg.classList.toggle('final', i >= MOMENTOS.length);
-      leg.replaceChildren.apply(leg, conteudo(i));
-      nos.forEach(function (n, k) { n.classList.toggle('agora', k === i); });
-      if (!REDUCE) leg.animate([{ opacity: 0, transform: 'translateY(8px)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
-        { duration: 260, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
-    }
-
-    var palco = h('div', { class: 'palco' }, h('div', { class: 'mesa' }, nomes, h('div', { class: 'tw' }, trilha, dias)), leg);
-    var sec = h('section', { class: 'semana', id: 'semana' },
-      h('div', { class: 'sticky' }, h('div', { class: 'wrap' },
-        h('h2', null, 'A semana de uma banda de louvor.'),
-        h('p', { class: 'sub' }, 'Cada um no seu tempo, como faixas de uma multitrack. No domingo, tudo se encontra.'),
-        palco)));
-
-    // O cursor anda com a rolagem (a seção fica presa na tela enquanto a semana passa).
-    function andar() {
-      if (!sec.isConnected) { window.removeEventListener('scroll', pedir); window.removeEventListener('resize', pedir); return; }
-      var r = sec.getBoundingClientRect(), curso = sec.offsetHeight - innerHeight;
-      var p = curso > 0 ? Math.min(1, Math.max(0, -r.top / curso)) : 1;
-      var x = Math.min(100, p * 108 - 2); // um respiro no começo e chega ao culto antes do fim
-      cursor.style.transform = 'translateX(' + (Math.max(0, x) / 100 * trilha.clientWidth) + 'px)';
-      cursor.style.opacity = x < 0 || x >= 100 ? '0' : '1';
-      viva.style.clipPath = 'inset(0 ' + (100 - Math.max(0, x)) + '% 0 0)';
-      var i = -1;
-      MOMENTOS.forEach(function (m, k) { var on = x >= m[1]; nos[k].classList.toggle('on', on); if (on) i = k; });
-      var fim = x >= 99.5;
-      culto.classList.toggle('on', fim);
-      palco.classList.toggle('fim', fim);
-      if (fim) i = MOMENTOS.length;
-      pAgora = p;
-      // Tocou num momento: a legenda fica nele até a pessoa rolar um pouco.
-      if (fixoEm !== null && Math.abs(p - fixoEm) > 0.03) fixoEm = null;
-      if (fixoEm === null) mostrar(i);
-    }
-    var agendado = false;
-    function pedir() {
-      if (agendado) return;
-      agendado = true;
-      requestAnimationFrame(function () { agendado = false; andar(); });
-    }
-    window.addEventListener('scroll', pedir, { passive: true });
-    window.addEventListener('resize', pedir);
-    requestAnimationFrame(andar);
-    return sec;
-  }
-
 
   // ------------------------------------------------------------------ Primeira dobra: imagem em loop no fundo e o texto muda junto com ela
   // O título que o Google e os leitores de tela veem é um só (o slogan, escondido na tela); o que troca é só o texto visível.
@@ -327,7 +205,7 @@
       h('a', { href: 'seguranca/' }, 'Segurança'),
       h('span', null, '© 2026 Louvor Studio')));
 
-    var page = h('div', { class: 'site' }, top, h('main', null, ROLAGEM ? reel() : hero, ROLAGEM ? null : trio, h('div', { class: 'lightsec' }, organizar), ensaiar, h('div', { class: 'lightsec' }, ensaiar2), aovivo, semana(), h('div', { class: 'lightsec' }, tutoriais, how, LSPlanos.secao({ comecar: function () { goEntry('criar'); } }), faq), close), foot);
+    var page = h('div', { class: 'site' }, top, h('main', null, ROLAGEM ? reel() : hero, ROLAGEM ? null : trio, h('div', { class: 'lightsec' }, organizar), ensaiar, h('div', { class: 'lightsec' }, ensaiar2), aovivo, h('div', { class: 'lightsec' }, tutoriais, how, LSPlanos.secao({ comecar: function () { goEntry('criar'); } }), faq), close), foot);
     watchTop(top, page);
     choreograph(page);
     return page;
