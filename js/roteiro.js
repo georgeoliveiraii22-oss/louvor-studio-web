@@ -487,7 +487,7 @@
           var p = L.project(it.project_id), ss = s.songs.find(function (x) { return x.project_id === it.project_id; }) || {};
           var key = ss.key || (p && L.keyToPlay(p));
           n++;
-          out.push((hasItems && row.start ? row.start + ' ' : n + '. ') + (p ? p.song_title : 'Música') + (key ? ' (' + key + ')' : '') + (ss.singer ? ' · ' + L.nameOf(ss.singer).split(' ')[0] : ''));
+          out.push((hasItems && row.start ? row.start + ' ' : n + '. ') + (p ? p.song_title : 'Música') + (key ? ' (' + key + ')' : '') + (ss.singer ? ' · ' + L.shortOf(ss.singer) : ''));
         } else out.push((row.start ? row.start + ' ' : '• ') + it.title + (it.note ? ' · ' + it.note : ''));
       });
     }

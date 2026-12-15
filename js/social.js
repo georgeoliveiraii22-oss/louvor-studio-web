@@ -74,9 +74,10 @@
     var today = SC.today(S.members, now).sort(function (a, b) { return (a.user_id === me ? 0 : 1) - (b.user_id === me ? 0 : 1); });
     var soon = SC.soon(S.members, now);
     var news = SC.newcomers(S.members, me, now).slice(0, 2);
-    var askMine = askBirthdayCard(), askBand = askBandCard(now);
-    if (!today.length && !soon.length && !news.length && !askMine && !askBand) return null;
+    var askMine = askBirthdayCard(), askBand = askBandCard(now), askName = askSurnameCard();
+    if (!today.length && !soon.length && !news.length && !askMine && !askBand && !askName) return null;
     var out = [h('h2', { class: 'gtitle' }, 'A banda')];
+    if (askName) out.push(askName);
     if (askMine) out.push(askMine);
 
     today.forEach(function (m) {
@@ -129,6 +130,34 @@
     if (askBand) out.push(askBand);
     return out;
   };
+
+  // ---- Pedir o sobrenome (15/12/2026): quem tem só uma palavra no nome; na escala, dois "João" ficavam iguais.
+  var sobre = null;   // { v, busy }
+  function askSurnameCard() {
+    var me = S.members.find(function (m) { return m.user_id === L.uid(); });
+    if (!me || String(me.name || '').trim().split(/\s+/).length > 1 || L.store.get('sobrenome_depois.' + L.uid(), 0) > Date.now()) return null;
+    sobre = sobre || { v: String(me.name || '').trim() + ' ', busy: false };
+    return h('section', { class: 'panel' },
+      h('div', { class: 'row', style: { gap: '8px' } }, ic('UserRound', 18, 'accent'), h('span', { class: 'hi semi' }, 'Coloque o seu sobrenome')),
+      U.body('Na escala aparece o nome e o sobrenome. Assim a banda sabe quem é quem.', 'var(--muted)', 12),
+      U.field(sobre.v, 'Nome e sobrenome', function (v) { sobre.v = v.slice(0, 80); }, { autocomplete: 'name', max: 80 }),
+      h('div', { class: 'row', style: { gap: '8px' } },
+        h('button', { class: 'textbtn muted', onclick: function () { L.store.set('sobrenome_depois.' + L.uid(), Date.now() + 30 * DIA); L.render(); } }, 'Agora não'),
+        h('div', { class: 'grow' }),
+        U.btn('Salvar', 'Check', function () {
+          var nome = sobre.v.trim().replace(/\s+/g, ' ');
+          if (nome.split(' ').length < 2) { L.toast('Escreva o nome e o sobrenome.'); return; }
+          if (sobre.busy) return;
+          sobre.busy = true;
+          L.run(async function () {
+            try {
+              L.must(await sb.from('profiles').update({ display_name: nome }).eq('id', L.uid()));
+              S.members.forEach(function (m) { if (m.user_id === L.uid()) m.name = nome; });
+              sobre = null; L.toast('Nome salvo.'); L.render();
+            } finally { if (sobre) sobre.busy = false; }
+          });
+        })));
+  }
 
   // ---- Pedir o aniversário (05/12/2026): no Início, à vista, em vez de só em Eu › Meu perfil.
   var ask = null;   // { d, m, busy }

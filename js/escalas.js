@@ -342,7 +342,7 @@
     if (can && waiting.length) peoplePanel.appendChild(U.btn2('Lembrar quem não respondeu (' + waiting.length + ')', 'Bell', function () {
       D.scheduleAction('Lembrete enviado na conversa da escala.', async function () {
         var res = await sb.from('messages').insert({ org_id: S.current.org.id, service_id: s.id,
-          body: 'Lembrete: ' + waiting.map(function (u) { return L.nameOf(u).split(' ')[0]; }).join(', ') + ', confirmem a presença em ' + s.title + ' (' + L.fullDate(s.starts_on) + '), por favor 🙏' });
+          body: 'Lembrete: ' + waiting.map(function (u) { return L.shortOf(u); }).join(', ') + ', confirmem a presença em ' + s.title + ' (' + L.fullDate(s.starts_on) + '), por favor 🙏' });
         await D.refreshMessages();
         return res;
       });
@@ -450,7 +450,7 @@
     }
     var ordem = L.fnPairs();
     if (preset) ordem.sort(function (a, b) { return (b[0] === preset) - (a[0] === preset); });
-    var semNinguem = [];
+    var semNinguem = [], abertos = {};
     var dlg = L.dialog({
       live: true,
       title: h('div', { class: 'dt' }, 'Escalar pessoas'),
@@ -460,11 +460,20 @@
         ordem.forEach(function (f) {
           var fn = f[0];
           var lista = S.members.filter(function (m) { return m.functions.indexOf(fn) >= 0; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-          if (!lista.length) { semNinguem.push(f[1]); return; }
+          // Quem não marcou a função (ou nenhuma) só aparece em "Outras pessoas da banda".
+          var outras = S.members.filter(function (m) { return lista.indexOf(m) < 0; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+          var marcadas = outras.filter(function (m) { return sel[fn + '|' + m.user_id]; });
+          if (!lista.length && !abertos[fn] && !marcadas.length) { semNinguem.push(f); return; }
           blocos.push(h('div', { class: 'row', style: { gap: '6px', marginTop: '10px' } }, ic(L.fnIcon(fn), 14, 'muted'), U.label(f[1])));
           lista.forEach(function (m) { blocos.push(linha(m, fn)); });
+          (abertos[fn] ? outras : marcadas).forEach(function (m) { blocos.push(linha(m, fn, true)); });
+          if (outras.length > marcadas.length) blocos.push(h('button', { class: 'textbtn', style: { alignSelf: 'flex-start' }, onclick: function () { abertos[fn] = !abertos[fn]; dlg.rebuild(); } },
+            abertos[fn] ? 'Mostrar só quem marcou ' + f[1].toLowerCase() : 'Outras pessoas da banda (' + (outras.length - marcadas.length) + ')'));
         });
-        if (semNinguem.length) blocos.push(U.body('Ninguém marcou no perfil: ' + semNinguem.join(', ') + '. Cada um marca em Eu › Meu perfil; o líder também pode marcar em Banda › Pessoas.', 'var(--muted)', 12));
+        if (semNinguem.length) {
+          blocos.push(U.body('Ninguém marcou no perfil: ' + semNinguem.map(function (f) { return f[1]; }).join(', ') + '. Toque numa delas para escalar alguém mesmo assim.', 'var(--muted)', 12));
+          blocos.push(h('div', { class: 'hscroll' }, semNinguem.map(function (f) { return U.toggle(f[1], false, L.fnIcon(f[0]), function () { abertos[f[0]] = true; dlg.rebuild(); }); })));
+        }
         return blocos;
       },
       actions: function (close) {
@@ -473,7 +482,7 @@
         return [h('button', { class: 'textbtn muted', onclick: close }, 'Cancelar'), escalarBtn];
       }
     });
-    function linha(m, fn) {
+    function linha(m, fn, semFn) {
       var k = fn + '|' + m.user_id;
       var already = s.people.some(function (p) { return p.user_id === m.user_id && p.function === fn; });
       var off = L.isOff(m.user_id, s.starts_on);
@@ -492,19 +501,23 @@
       } },
         U.avatar(m, 32),
         h('div', { class: 'grow' }, h('div', { class: 'semi', style: { color: already ? 'var(--muted)' : 'var(--hi)' } }, m.name),
-          already || off ? h('div', { class: 'small', style: { color: off && !already ? 'var(--warn)' : 'var(--muted)' } }, already ? 'já está nesta função' : '⚠ marcou que não pode neste dia') : null),
+          already || off || semFn ? h('div', { class: 'small', style: { color: off && !already ? 'var(--warn)' : 'var(--muted)' } },
+            already ? 'já está nesta função' : [off ? '⚠ marcou que não pode neste dia' : null, semFn ? (m.functions.length ? 'não marcou ' + L.fnLabel(fn).toLowerCase() : 'sem função marcada') : null].filter(Boolean).join(' · ')) : null),
         caixa);
     }
     return dlg;
   }
 
   function trocarPessoa(s, fn, replacing) {
-    return L.dialog({
+    var trocaTodas = false;
+    var dlgT = L.dialog({
+      live: true,
       title: h('div', { class: 'dt' }, 'Quem vai de ' + L.fnLabel(fn) + '?'),
       body: function (close) {
         var withFn = S.members.filter(function (m) { return m.functions.indexOf(fn) >= 0; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-        if (!withFn.length) return U.body('Ninguém da banda marcou ' + L.fnLabel(fn).toLowerCase() + ' no perfil. Cada um marca em Eu › Meu perfil; o líder também pode marcar em Banda › Pessoas.', 'var(--muted)', 13);
-        return withFn.map(function (m) {
+        var outras = S.members.filter(function (m) { return withFn.indexOf(m) < 0; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+        var lista = withFn.length ? withFn.concat(trocaTodas ? outras : []) : outras;
+        var out = lista.map(function (m) {
           var already = s.people.some(function (p) { return p.user_id === m.user_id && p.function === fn; });
           var off = L.isOff(m.user_id, s.starts_on);
           return h('div', { class: 'row', style: { minHeight: '52px', gap: '10px', cursor: already ? 'default' : 'pointer' }, onclick: function () {
@@ -518,11 +531,16 @@
           } },
             U.avatar(m, 34),
             h('div', { class: 'grow' }, h('div', { class: 'semi', style: { color: already ? 'var(--muted)' : 'var(--hi)' } }, m.name),
-              h('div', { class: 'small', style: { color: off && !already ? 'var(--warn)' : 'var(--muted)' } }, already ? 'já está nesta função' : off ? '⚠ marcou que não pode neste dia' : L.fnLabel(fn))));
+              h('div', { class: 'small', style: { color: off && !already ? 'var(--warn)' : 'var(--muted)' } }, already ? 'já está nesta função' : off ? '⚠ marcou que não pode neste dia' : m.functions.indexOf(fn) < 0 ? (m.functions.length ? 'não marcou ' + L.fnLabel(fn).toLowerCase() : 'sem função marcada') : L.fnLabel(fn))));
         });
+        if (!withFn.length) out.unshift(U.body('Ninguém da banda marcou ' + L.fnLabel(fn).toLowerCase() + ' no perfil. Escolha qualquer pessoa da banda:', 'var(--muted)', 13));
+        else if (outras.length) out.push(h('button', { class: 'textbtn', style: { alignSelf: 'flex-start', marginTop: '6px' }, onclick: function () { trocaTodas = !trocaTodas; dlgT.rebuild(); } },
+          trocaTodas ? 'Mostrar só quem marcou ' + L.fnLabel(fn).toLowerCase() : 'Outras pessoas da banda (' + outras.length + ')'));
+        return out;
       },
       actions: function (close) { return [h('button', { class: 'textbtn muted', onclick: close }, 'Fechar')]; }
     });
+    return dlgT;
   }
 
   /** Baixa um arquivo .ics: o celular abre na agenda. */

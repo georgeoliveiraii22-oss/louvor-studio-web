@@ -99,7 +99,7 @@
             L.run(async function () {
               for (var i = 0; i < remind.length; i++) {
                 var s = remind[i];
-                var names = waiting(s).map(function (u) { return L.nameOf(u).split(' ')[0]; }).join(', ');
+                var names = waiting(s).map(function (u) { return L.shortOf(u); }).join(', ');
                 L.must(await sb.from('messages').insert({ org_id: S.current.org.id, service_id: s.id,
                   body: 'Lembrete: ' + names + ', confirmem a presença em ' + s.title + ' (' + L.fullDate(s.starts_on) + '), por favor 🙏' }));
               }

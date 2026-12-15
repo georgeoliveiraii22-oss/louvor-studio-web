@@ -3,7 +3,24 @@
   'use strict';
   var L = window.L, S = L.S, h = L.h, ic = L.ic, U = L.ui, D = L.data, sb = L.sb;
   var R = { query: '', filter: 'todas', showFilters: false, sel: null, view: 'musicas' };   // sel: músicas escolhidas para apagar (null = sem seleção)
-  var FILTERS = [['todas', 'Todas'], ['escala', 'Das próximas escalas'], ['multi', 'Com multitrack']];
+  var FILTERS = [['todas', 'Todas'], ['escala', 'Das próximas escalas'], ['multi', 'Com multitrack'], ['tocadas', 'Mais tocadas'], ['tempo', 'Faz tempo que não toca']];
+
+  /** Quantas vezes cada música foi tocada nos últimos 6 meses e a última vez (pelas escalas que já passaram). */
+  function plays() {
+    var t = L.today(), d0 = new Date(); d0.setMonth(d0.getMonth() - 6);
+    var desde = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0');
+    var out = {};
+    S.services.forEach(function (sv) {
+      if (sv.starts_on > t) return;
+      (sv.songIds || []).forEach(function (id) {
+        var o = out[id] = out[id] || { n: 0, last: '' };
+        if (sv.starts_on >= desde) o.n++;
+        if (sv.starts_on > o.last) o.last = sv.starts_on;
+      });
+    });
+    return out;
+  }
+  function diasDesde(day) { return Math.round((new Date(L.today() + 'T12:00') - new Date(day + 'T12:00')) / 86400000); }
 
   function tagList() {
     var seen = {};
@@ -19,6 +36,8 @@
     if (R.filter === 'todas') return true;
     if (R.filter === 'escala') return !!soon[p.id];
     if (R.filter === 'multi') return L.hasMulti(p);
+    if (R.filter === 'tocadas') return !!(R.plays[p.id] && R.plays[p.id].n);
+    if (R.filter === 'tempo') return !R.plays[p.id] || !R.plays[p.id].last || diasDesde(R.plays[p.id].last) >= 60;
     return (p.tags || []).indexOf(R.filter.slice(4)) >= 0;
   }
 
@@ -247,11 +266,17 @@
     function fill() {
       listBox.replaceChildren();
       var q = L.norm(R.query.trim());
+      R.plays = plays();
       var list = S.projects.filter(function (p) { return !q || [p.song_title, p.artist, p.name, p.musical_key, p.band_key, p.album, (p.tags || []).join(' ')].some(function (f) { return f && L.norm(f).indexOf(q) >= 0; }); })
         .filter(function (p) { return matchesFilter(p, soon); })
-        .sort(function (a, b) { return L.norm(a.song_title).localeCompare(L.norm(b.song_title)); });
+        .sort(function (a, b) {
+          var pa = R.plays[a.id] || { n: 0, last: '' }, pb = R.plays[b.id] || { n: 0, last: '' };
+          if (R.filter === 'tocadas' && pa.n !== pb.n) return pb.n - pa.n;
+          if (R.filter === 'tempo' && pa.last !== pb.last) return pa.last < pb.last ? -1 : 1;
+          return L.norm(a.song_title).localeCompare(L.norm(b.song_title));
+        });
       if (!list.length) listBox.appendChild(U.empty(R.query.trim() ? 'Nenhuma música encontrada para "' + R.query + '".'
-        : R.filter === 'escala' ? 'Nenhuma música nas suas escalas das próximas 3 semanas.' : R.filter === 'multi' ? 'Nenhuma música com multitrack ainda.' : R.filter !== 'todas' ? 'Nenhuma música em "' + filterLabel() + '".'
+        : R.filter === 'escala' ? 'Nenhuma música nas suas escalas das próximas 3 semanas.' : R.filter === 'tocadas' ? 'Nenhuma música tocada nas escalas dos últimos 6 meses.' : R.filter === 'tempo' ? 'Todas as músicas foram tocadas nos últimos 2 meses.' : R.filter === 'multi' ? 'Nenhuma música com multitrack ainda.' : R.filter !== 'todas' ? 'Nenhuma música em "' + filterLabel() + '".'
           : L.perm.songs() ? 'O repertório está vazio. Toque em Adicionar música para colocar a primeira, ou em Planilha para trazer várias de uma vez.' : 'O repertório está vazio. Quem cuida das músicas da banda adiciona aqui.'));
       // No computador a lista ganha colunas (como a setlist do Moises).
       if (list.length) listBox.appendChild(h('div', { class: 'songrow songhead', 'aria-hidden': 'true', style: { display: 'none', cursor: 'default', gridTemplateColumns: '1fr auto', background: 'none' } },
@@ -305,6 +330,14 @@
     return root;
   });
 
+  /** "tocada 5× em 6 meses" ou "tocada há 3 meses", só com os filtros de tocadas. */
+  function tocadaInfo(p) {
+    var o = R.plays && R.plays[p.id];
+    if (R.filter === 'tocadas' && o && o.n) return h('span', { class: 'muted small ell' }, ' · ' + o.n + '× em 6 meses');
+    if (R.filter === 'tempo') return h('span', { class: 'muted small ell' }, ' · ' + (o && o.last ? 'tocada há ' + tempo(diasDesde(o.last)) : 'nunca tocada'));
+    return null;
+  }
+  function tempo(d) { return d < 60 ? d + ' dias' : d < 365 ? Math.round(d / 30) + ' meses' : 'mais de um ano'; }
   function songRow(p, inSchedule) {
     var multi = L.hasMulti(p);
     var key = L.keyToPlay(p);
@@ -315,7 +348,8 @@
         h('div', { class: 'muted small ell' }, [key ? 'Tom ' + key : null, p.artist].filter(Boolean).join(' · ') || ' '),
         h('div', { class: 'row', style: { gap: 0 } }, h('span', { class: 'small semi', style: { color: multi ? 'var(--accent-text)' : 'var(--muted)' } }, multi ? 'Com multitrack' : 'Sem multitrack'),
           p.library_song_id ? h('span', { class: 'muted small ell' }, ' · da biblioteca') : null,
-          inSchedule ? h('span', { class: 'accent small semi ell' }, ' · na sua escala') : null)),
+          inSchedule ? h('span', { class: 'accent small semi ell' }, ' · na sua escala') : null,
+          tocadaInfo(p))),
       h('span', { class: 'cols' }, h('span', { class: 'hi' }, key || '—'), h('span', null, p.bpm ? String(p.bpm) : '—'),
         h('span', { class: 'row', style: { gap: '6px', color: multi ? 'var(--accent)' : 'var(--muted)' } }, ic(multi ? 'AudioWaveform' : 'Minus', 16), multi ? 'Tem' : 'Não tem')),
       U.neon('AudioWaveform', multi, multi ? 'Tem multitrack' : 'Sem multitrack'));

@@ -5,6 +5,14 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.45.0', [
+      'Banda › Administrar a banda: Funções, Permissões, Equipes, Agenda fixa, Mural, Relatórios e Lixeira, cada um com o seu botão.',
+      'Permissões: todas as pessoas numa lista, com Escalas, Músicas e Áudio para ligar ou desligar.',
+      'Na escala, "Outras pessoas da banda": dá para escalar quem não marcou aquela função (ou nenhuma).',
+      'Nome e sobrenome: a conta nova pede o sobrenome, e a escala mostra nome e sobrenome para não confundir dois "João".',
+      'Convite com link e QR code: a pessoa aponta a câmera e o código já vem preenchido.',
+      'Repertório: filtros Mais tocadas e Faz tempo que não toca.'
+    ]],
     ['1.44.2', [
       'O site abre mais rápido: a sua banda aparece na hora, como estava da última vez, e se atualiza sozinha em seguida.'
     ]],
@@ -361,6 +369,65 @@
     ]]
   ];
 
+  // ------------------------------------------------------------------ Administrar a banda
+  /** Botões grandes, por assunto, para quem cuida da banda (líder ou quem monta escalas). Nulo para os outros. */
+  L.adminTiles = function () {
+    var lider = L.perm.leader(), esc = L.perm.schedule();
+    if (!lider && !esc) return null;
+    var semFn = S.members.filter(function (m) { return !m.functions.length; }).length;
+    function tile(icon, label, sub, go, badge) {
+      return h('button', { class: 'admtile', onclick: go }, h('span', { class: 'admic' }, ic(icon, 20)),
+        h('span', { class: 'admtx' }, h('span', { class: 'semi hi' }, label), sub ? h('span', { class: 'tiny muted' }, sub) : null),
+        badge ? h('span', { class: 'admbadge' }, String(badge)) : null);
+    }
+    function grupo(titulo, tiles) { tiles = tiles.filter(Boolean); return tiles.length ? [U.label(titulo), h('div', { class: 'admgrid' }, tiles)] : []; }
+    return U.panel('Administrar a banda', 'Settings2',
+      grupo('Organização', [
+        tile('Tags', 'Funções', semFn ? L.plural(semFn, 'pessoa sem função', 'pessoas sem função') : 'O que cada um faz', function () { L.go({ name: 'funcoes' }); }, semFn),
+        lider ? tile('ShieldCheck', 'Permissões', 'Quem pode o quê', function () { L.go({ name: 'permissoes' }); }) : null,
+        tile('UsersRound', 'Equipes fixas', 'Equipe A, B…', function () { L.go({ name: 'teams' }); }),
+        tile('Trash2', 'Lixeira', '30 dias para voltar', function () { L.openTrash(); })
+      ]),
+      grupo('Agenda', [
+        tile('CalendarClock', 'Agenda fixa', 'Cultos de toda semana', function () { L.go({ name: 'templates' }); }),
+        tile('SlidersHorizontal', 'Gerenciar escalas', 'Várias de uma vez', function () { L.go({ name: 'gerenciar' }); })
+      ]),
+      grupo('Comunicação', [
+        lider ? tile('Megaphone', 'Mural', 'Avisos para a banda', function () { L.go({ name: 'news' }); }) : null
+      ]),
+      grupo('Relatórios', [
+        tile('ChartColumn', 'Relatórios', 'Músicas, presença e faltas', function () { L.go({ name: 'relatorios' }); })
+      ]));
+  };
+
+  // ------------------------------------------------------------------ Permissões (todas as pessoas numa lista)
+  L.screen('permissoes', function () {
+    var root = h('div', { class: 'screen' }, U.topRow('Permissões', 'Quem pode o quê na banda'));
+    if (!L.perm.leader()) { root.appendChild(U.body('Só o líder muda as permissões.', 'var(--muted)', 13)); return root; }
+    root.appendChild(U.body('Toque para ligar ou desligar. Vale na hora, no site e nos apps. O líder pode tudo.', 'var(--muted)', 12));
+    var PERMS = [['can_schedule', 'Escalas', 'Monta escalas e chama as pessoas'], ['can_manage_songs', 'Músicas', 'Repertório e músicas das escalas'], ['can_edit_audio', 'Áudio', 'Aprova gravações e ajusta o estúdio']];
+    function set(mb, k, v) {
+      L.run(async function () {
+        var patch = {}; patch[k] = v;
+        L.must(await sb.from('memberships').update(patch).eq('org_id', S.current.org.id).eq('user_id', mb.user_id));
+        await D.refresh(); L.render();
+      });
+    }
+    var ordem = S.members.slice().sort(function (a, b) { return (a.role === 'leader' ? 0 : 1) - (b.role === 'leader' ? 0 : 1) || a.name.localeCompare(b.name); });
+    root.appendChild(h('div', { class: 'list' }, ordem.map(function (mb) {
+      var lid = mb.role === 'leader';
+      return h('div', { class: 'li', style: { flexDirection: 'column', alignItems: 'stretch', gap: '8px' } },
+        h('div', { class: 'row', style: { gap: '10px' } }, U.avatar(mb, 36), h('div', { class: 'grow hi semi ell' }, mb.name + (mb.user_id === L.uid() ? ' (você)' : '')),
+          lid ? U.chip('Líder', 'accent', 'Crown') : null),
+        lid ? null : h('div', { class: 'row wrap', style: { gap: '6px' } }, PERMS.map(function (p) {
+          return U.toggle(p[1], !!mb[p[0]], null, function () { set(mb, p[0], !mb[p[0]]); });
+        })));
+    })));
+    root.appendChild(U.panel('O que cada uma faz', 'Info', PERMS.map(function (p) { return U.keyValue(p[1], p[2]); }),
+      U.keyValue('Líder', 'Tudo, inclusive funções, mural e permissões')));
+    return root;
+  });
+
   // ------------------------------------------------------------------ Aba
   L.screen('tab-membros', function () {
     var m = S.current;
@@ -368,6 +435,10 @@
     var root = h('div', { class: 'screen' },
       U.tabHead('Banda', [(function (b) { b.style.color = 'var(--accent)'; return b; })(U.iconBtn('UserPlus', 'Convidar pessoas', L.openInvite)), U.iconBtn('RefreshCw', 'Atualizar', L.reload), U.helpBtn('banda')]));
     // A conversa da banda tem aba própria (Conversa); a de cada escala fica dentro da escala.
+
+    // Administrar a banda (15/12/2026): um botão para cada coisa, num lugar só (antes ficavam espalhadas).
+    var adm = L.adminTiles();
+    if (adm) root.appendChild(adm);
 
     // Convidar: primeiro, à vista (antes ficava no fim da lista e ninguém achava)
     root.appendChild(U.panel('Convidar pessoas', 'UserPlus', L.inviteContent()));
@@ -479,18 +550,46 @@
   }
 
   /** O código de convite com copiar e mandar pelo WhatsApp (aba Banda e a janela de convite). */
+  /** Link do convite: abre o site com o código já preenchido (também é o que o QR code leva). */
+  L.inviteLink = function (code) { return 'https://louvorstudio.app.br/?convite=' + encodeURIComponent(code); };
+  /** QR code do convite, desenhado aqui mesmo (vendor/qrcode.js, MIT, carregado só ao abrir). */
+  function qrBox(code) {
+    var box = h('div', { class: 'qrbox', 'aria-label': 'QR code do convite' }, U.spinner());
+    function draw() {
+      var q = window.qrcode(0, 'M'); q.addData(L.inviteLink(code)); q.make();
+      box.innerHTML = q.createSvgTag({ cellSize: 5, margin: 3, scalable: true });
+    }
+    if (window.qrcode) draw();
+    else {
+      var sc = document.createElement('script'); sc.src = 'vendor/qrcode.js'; sc.onload = draw;
+      sc.onerror = function () { box.replaceChildren(U.body('Não deu para mostrar o QR code agora.', 'var(--muted)', 12)); };
+      document.head.appendChild(sc);
+    }
+    return box;
+  }
   L.inviteContent = function () {
     var m = S.current, code = m.org.invite_code;
+    var qr = { open: false };
+    var qrWrap = h('div');
+    function qrToggle() {
+      qr.open = !qr.open;
+      qrWrap.replaceChildren(qr.open ? h('div', { class: 'col', style: { alignItems: 'center', gap: '6px' } }, qrBox(code),
+        U.body('Peça para a pessoa apontar a câmera do celular. Abre o Louvor Studio com o código já preenchido.', 'var(--muted)', 12)) : null);
+      qrBtn.textContent = qr.open ? 'Esconder o QR code' : 'Mostrar o QR code';
+    }
+    var qrBtn = h('button', { class: 'textbtn', style: { alignSelf: 'flex-start', fontSize: '13px', padding: '4px 0' }, onclick: qrToggle }, 'Mostrar o QR code');
     return [
-      U.body('Quem tiver este código entra na banda como integrante. Mande pelo WhatsApp ou copie.', 'var(--muted)', 13),
+      U.body('Quem tiver este código entra na banda como integrante. Mande pelo WhatsApp, copie ou mostre o QR code.', 'var(--muted)', 13),
       h('div', { class: 'invitecode' }, h('div', { class: 'grow' }, h('div', { class: 'muted small' }, 'Código de convite'), h('div', { class: 'c' }, code)),
-        U.iconBtn('Copy', 'Copiar código', function () { copy(code); L.toast('Código copiado.'); })),
+        U.iconBtn('Copy', 'Copiar código', function () { copy(code); L.toast('Código copiado.'); }),
+        U.iconBtn('Link', 'Copiar o link do convite', function () { copy(L.inviteLink(code)); L.toast('Link do convite copiado.'); })),
+      qrBtn, qrWrap,
       L.perm.leader() ? h('button', { class: 'textbtn', style: { alignSelf: 'flex-start', fontSize: '13px', padding: '4px 0' }, onclick: function () {
         L.run(async function () { L.must(await sb.rpc('new_invite_code', { _org: S.current.org.id })); await D.refresh(); L.toast('Código de convite trocado. O antigo não vale mais.'); L.render(); });
       } }, 'Trocar o código (o antigo deixa de valer)') : null,
       U.btn('Convidar pelo WhatsApp', 'Share2', function () {
-        var text = ['Entre na banda ' + m.org.name + ' no Louvor Studio! 🎶', '', '1. Abra https://louvorstudio.app.br no celular e crie sua conta. Tem plano grátis.',
-          '2. Toque em "Entrar com código de convite" e digite o código abaixo.', '', 'Código de convite: ' + code].join('\n');
+        var text = ['Entre na banda ' + m.org.name + ' no Louvor Studio! 🎶', '', '1. Abra este link no celular e crie sua conta (tem plano grátis): ' + L.inviteLink(code),
+          '2. O código já vem preenchido. No app, toque em "Entrar com código de convite" e digite o código abaixo.', '', 'Código de convite: ' + code].join('\n');
         if (navigator.share) navigator.share({ text: text }).catch(function () { /* cancelou */ });
         else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
       }, { full: true })];
@@ -560,7 +659,7 @@
           L.perm.leader() && !isMe ? [U.label('Permissões'),
             U.switchRow('Pode editar áudio', 'Aprova gravações e ajusta o estúdio', mb.can_edit_audio || mb.role === 'leader', function (v) { set({ can_edit_audio: v }, v ? mb.name + ' agora pode editar áudio.' : 'Permissão retirada.', close); }, mb.role === 'leader'),
             U.switchRow('Pode montar escalas', 'Cria escalas e chama as pessoas', mb.can_schedule || mb.role === 'leader', function (v) { set({ can_schedule: v }, v ? mb.name + ' agora pode montar escalas.' : 'Permissão retirada.', close); }, mb.role === 'leader'),
-            U.switchRow('Pode adicionar músicas', 'Coloca e edita músicas no repertório, com capa e multitrack', mb.can_manage_songs || mb.role === 'leader', function (v) { set({ can_manage_songs: v }, v ? mb.name + ' agora pode adicionar músicas.' : 'Permissão retirada.', close); }, mb.role === 'leader'),
+            U.switchRow('Pode adicionar músicas', 'Coloca e edita músicas no repertório e põe músicas nas escalas', mb.can_manage_songs || mb.role === 'leader', function (v) { set({ can_manage_songs: v }, v ? mb.name + ' agora pode adicionar músicas.' : 'Permissão retirada.', close); }, mb.role === 'leader'),
             U.switchRow('Líder', 'Pode tudo, inclusive mudar permissões', mb.role === 'leader', function (v) { set({ role: v ? 'leader' : 'member' }, v ? mb.name + ' agora é líder.' : mb.name + ' agora é integrante.', close); }),
             U.btn2('Remover da banda', 'UserMinus', function () { close(); setTimeout(function () { removeMember(mb); }, 60); }, { full: true, danger: true })] : null
         ];

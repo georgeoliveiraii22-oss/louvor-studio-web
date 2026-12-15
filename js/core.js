@@ -186,6 +186,9 @@
   L.uid = function () { return S.user ? S.user.id : ''; };
   L.me = function () { return S.members.find(function (m) { return m.user_id === L.uid(); }) || null; };
   L.nameOf = function (id) { var m = S.members.find(function (x) { return x.user_id === id; }); return m ? m.name : 'Alguém'; };
+  /** Nome e último sobrenome ("Maria de Souza Lima" → "Maria Lima"): nas escalas, para não confundir dois "João". */
+  L.shortName = function (name) { var p = String(name || '').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1] : (p[0] || ''); };
+  L.shortOf = function (id) { return L.shortName(L.nameOf(id)); };
   L.member = function (id) { return S.members.find(function (x) { return x.user_id === id; }) || null; };
   L.project = function (id) { return S.projects.find(function (p) { return p.id === id; }) || null; };
   L.service = function (id) { return S.services.find(function (s) { return s.id === id; }) || null; };

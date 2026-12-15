@@ -240,7 +240,8 @@
         }, { disabled: P.busy }),
         h('div', { class: 'muted small' }, S.user.email))));
     root.appendChild(U.panel('Dados', 'UserRound',
-      U.field(P.name, 'Nome', function (v) { P.name = v.slice(0, 80); }, { max: 80 }),
+      U.field(P.name, 'Nome e sobrenome', function (v) { P.name = v.slice(0, 80); }, { max: 80 }),
+      P.name.trim() && P.name.trim().split(/\s+/).length < 2 ? U.body('Coloque também o sobrenome: assim a banda sabe quem é quem na escala.', 'var(--warn)', 12) : null,
       U.field(P.bio, 'Sobre você', function (v) { P.bio = v.slice(0, 280); }, { multiline: true, rows: 2, max: 280 }),
       U.label('Tipo de voz'),
       h('div', { class: 'row wrap' }, L.VOICES.map(function (v) { return U.toggle(v[0] ? v[1] : '—', P.voice === v[0], null, function () { P.voice = v[0]; L.render(); }); }))));

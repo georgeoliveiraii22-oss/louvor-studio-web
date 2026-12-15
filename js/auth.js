@@ -34,6 +34,8 @@
     }
     async function submit() {
       if (go.disabled) return;
+      // Nome e sobrenome: na escala, dois "João" ficam iguais sem o sobrenome.
+      if (st.mode === 'criar' && st.name.trim().split(/\s+/).length < 2) { L.toast('Escreva o nome e o sobrenome. Assim a banda sabe quem é quem na escala.'); return; }
       st.busy = true; upd();
       try {
         if (st.mode === 'entrar') {
@@ -67,7 +69,7 @@
       GOOGLE_LOGIN ? h('button', { class: 'btn2 full gbtn', type: 'button', onclick: google },
         h('span', { class: 'glogo', html: '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>' }), st.mode === 'entrar' ? 'Entrar com o Google' : 'Criar conta com o Google') : null,
       GOOGLE_LOGIN ? h('div', { class: 'ou', 'aria-hidden': 'true' }, h('span', null, 'ou')) : null,
-      st.mode === 'criar' ? U.field(st.name, 'Seu nome', function (v) { st.name = v; upd(); }, { autocomplete: 'name', max: 80 }) : null,
+      st.mode === 'criar' ? U.field(st.name, 'Nome e sobrenome', function (v) { st.name = v; upd(); }, { autocomplete: 'name', max: 80 }) : null,
       U.field(st.email, 'E-mail', function (v) { st.email = v; upd(); }, { type: 'email', autocomplete: 'email', inputmode: 'email' }),
       U.field(st.pass, st.mode === 'criar' ? 'Senha (mín. ' + L.MIN_PASS + ', com letras e números)' : 'Senha', function (v) { st.pass = v; upd(); }, { type: 'password', autocomplete: st.mode === 'entrar' ? 'current-password' : 'new-password', onenter: submit }),
       go,
@@ -144,7 +146,7 @@
   // ------------------------------------------------------------------ Criar banda ou entrar com código
   A.onboarding = function () {
     var st = A.obState = A.obState || { band: '', code: '' };
-    var inviteFirst = S.entry === 'convite' || A.obMode === 'convite';
+    var inviteFirst = S.entry === 'convite' || A.obMode === 'convite' || !!L.store.get('convite', null);
     var fromChooser = !!A.obMode;
     var createP = U.panel('Criar banda', 'Plus',
       U.field(st.band, 'Nome da banda', function (v) { st.band = v; }, { max: 80 }),
@@ -166,11 +168,12 @@
         if (!st.code.trim()) return;
         L.run(async function () {
           var id = L.must(await sb.rpc('join_organization', { _code: st.code.trim().toLowerCase() }));
+          L.store.set('convite', null);
           await A.enterBand(id); L.toast('Você entrou na banda.');
         });
       }, { full: true }));
     return h('div', { class: 'screen narrow' },
-      fromChooser ? U.topRow(inviteFirst ? 'Entrar numa banda' : 'Nova banda', null, null, function () { A.obMode = null; if (A.obScreen) { A.obScreen = false; L.back(); } else L.render(); })
+      fromChooser ? U.topRow(inviteFirst ? 'Entrar numa banda' : 'Nova banda', null, null, function () { A.obMode = null; L.store.set('convite', null); if (A.obScreen) { A.obScreen = false; L.back(); } else L.render(); })
         : U.title('Comece pela sua banda', 'Crie a banda (você será o líder) ou entre numa que já existe com o código de convite.'),
       inviteFirst ? [joinP, createP] : [createP, joinP],
       fromChooser ? null : U.btn2('Sair da conta', 'LogOut', function () { A.signOut(); }));

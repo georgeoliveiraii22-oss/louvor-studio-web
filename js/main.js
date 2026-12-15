@@ -3,7 +3,7 @@
   'use strict';
   var L = window.L, S = L.S, h = L.h, U = L.ui, D = L.data, A = L.auth;
 
-  L.VERSION = '1.44.2';
+  L.VERSION = '1.45.0';
 
   /** Antes das abas: apresentação, entrar, carregando, criar banda, "o que você faz". Nulo = abas normais. */
   L.rootView = function () {
@@ -19,6 +19,15 @@
   // Veio da página de planos ("Começar grátis"): abre direto o criar conta.
   if (/[?&]criar=1/.test(location.search)) {
     S.entry = 'criar';
+    history.replaceState(null, '', location.pathname + location.hash);
+  }
+
+  // Link ou QR code do convite (louvorstudio.app.br/?convite=CODIGO): guarda o código; depois de entrar na conta,
+  // a tela "Entrar numa banda" já abre com ele preenchido.
+  var cv = /[?&]convite=([a-z0-9-]{4,40})/i.exec(location.search);
+  if (cv) {
+    L.store.set('convite', cv[1].toLowerCase());
+    if (!S.entry) S.entry = 'criar';
     history.replaceState(null, '', location.pathname + location.hash);
   }
 
@@ -52,6 +61,12 @@
     try { await D.refresh(); } catch (e) { L.toast(L.errorText(e)); }
     // Com a cópia na tela, não atrapalha quem já está numa janela ou noutra tela (o que chegou aparece no próximo toque).
     if (!copy || (L.route().name === 'main' && S.tab !== 'conversa' && !document.querySelector('.scrim,.sheetwrap'))) L.render();
+    // Veio pelo link do convite: abre "Entrar numa banda" com o código (se ainda não está nessa banda).
+    var conv = L.store.get('convite', null);
+    if (conv) {
+      if (S.memberships.some(function (b) { return (b.org.invite_code || '').toLowerCase() === conv; })) L.store.set('convite', null);
+      else { A.obState = { band: '', code: conv }; if (S.current) L.go({ name: 'novabanda', mode: 'convite' }); else { A.obMode = 'convite'; L.render(); } }
+    }
     setTimeout(function () { if (L.avisos) L.avisos.check(); }, 900);   // mensagens do app (0050)
     L.sb.rpc('app_ping', { _plataforma: 'site', _versao: L.VERSION }).then(function () {}, function () {});   // CRM (0051)
   }

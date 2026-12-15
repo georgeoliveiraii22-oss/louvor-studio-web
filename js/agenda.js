@@ -212,6 +212,7 @@
       return { add: add, del: del };
     }
     function split(k) { var i = k.indexOf('|'); return { fn: k.slice(0, i), uid: k.slice(i + 1) }; }
+    var outrasEq = {};
     var dlg = L.dialog({
       live: true,
       title: t0.name + ': quem vai em cada função',
@@ -222,9 +223,10 @@
         fns.forEach(function (f) {
           var id = f[0];
           // Só quem marcou essa função (quem já está na equipe nela continua à vista, para poder tirar).
-          var pick = S.members.filter(function (m) { return m.functions.indexOf(id) >= 0 || orig[id + '|' + m.user_id]; })
-            .sort(function (a, b) { return a.name.localeCompare(b.name); });
-          if (!pick.length) { ninguem.push(f[1].toLowerCase()); return; }
+          var pick = S.members.filter(function (m) { return m.functions.indexOf(id) >= 0 || orig[id + '|' + m.user_id] || sel[id + '|' + m.user_id] || outrasEq[id]; })
+            .sort(function (a, b) { return (a.functions.indexOf(id) >= 0 ? 0 : 1) - (b.functions.indexOf(id) >= 0 ? 0 : 1) || a.name.localeCompare(b.name); });
+          var resto = S.members.length - pick.length;
+          if (!pick.length) { ninguem.push(f); return; }
           var n = pick.filter(function (m) { return sel[id + '|' + m.user_id]; }).length;
           out.push(h('div', { class: 'row', style: { gap: '6px', marginTop: '12px' } }, ic(L.fnIcon(id), 14, 'muted'), U.label(f[1]), n ? h('span', { class: 'accent small' }, String(n)) : null));
           pick.forEach(function (m) {
@@ -232,11 +234,17 @@
             out.push(h('div', { class: 'row', role: 'checkbox', 'aria-checked': String(on), style: { minHeight: '48px', gap: '10px', cursor: 'pointer' }, onclick: function () {
               if (busy) return;
               sel[k] = !sel[k]; dlg.rebuild();
-            } }, U.avatar(m, 32), h('div', { class: 'grow hi semi' }, m.name),
+            } }, U.avatar(m, 32), h('div', { class: 'grow' }, h('div', { class: 'hi semi' }, m.name),
+                m.functions.indexOf(id) < 0 ? h('div', { class: 'small muted' }, m.functions.length ? 'não marcou ' + f[1].toLowerCase() : 'sem função marcada') : null),
               h('span', { class: 'check' + (on ? ' on' : '') }, on ? ic('Check', 16) : null)));
           });
+          if (resto > 0 || outrasEq[id]) out.push(h('button', { class: 'textbtn', style: { alignSelf: 'flex-start' }, onclick: function () { outrasEq[id] = !outrasEq[id]; dlg.rebuild(); } },
+            outrasEq[id] ? 'Mostrar só quem marcou ' + f[1].toLowerCase() : 'Outras pessoas da banda (' + resto + ')'));
         });
-        if (ninguem.length) out.push(U.body('Ninguém marcou no perfil: ' + ninguem.join(', ') + '. Cada um marca em Eu › Meu perfil; o líder também marca em Banda › Pessoas.', 'var(--muted)', 12));
+        if (ninguem.length) {
+          out.push(U.body('Ninguém marcou no perfil: ' + ninguem.map(function (f) { return f[1].toLowerCase(); }).join(', ') + '. Toque numa delas para pôr alguém mesmo assim.', 'var(--muted)', 12));
+          out.push(h('div', { class: 'hscroll' }, ninguem.map(function (f) { return U.toggle(f[1], false, L.fnIcon(f[0]), function () { outrasEq[f[0]] = true; dlg.rebuild(); }); })));
+        }
         return out;
       },
       actions: function (close) {

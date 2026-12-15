@@ -115,7 +115,7 @@
         }
         if (W.notify && people.length) {
           var by = {};
-          people.forEach(function (p) { (by[p.function] = by[p.function] || []).push(L.nameOf(p.user_id).split(' ')[0]); });
+          people.forEach(function (p) { (by[p.function] = by[p.function] || []).push(L.shortOf(p.user_id)); });
           var who = Object.keys(by).sort(function (a, b) { return L.fnOrder(a) - L.fnOrder(b); }).map(function (f) { return '• ' + L.fnLabel(f) + ': ' + by[f].join(', '); }).join('\n');
           var headTxt = (existing ? 'Escala atualizada' : 'Escala publicada') + ': ' + finalTitle(d) + ', ' + L.fullDate(d.date) + (d.start ? ' às ' + d.start : '');
           await sb.from('messages').insert({ org_id: org, service_id: ids[0], body: (headTxt + '\n' + who + '\n\nConfirme sua presença no app, por favor 🙏').slice(0, 2000) });
@@ -266,22 +266,27 @@
     step.fns.forEach(function (fn) {
       var chosen = d.people.filter(function (p) { return p.f === fn; });
       var withFn = S.members.filter(function (m) { return m.functions.indexOf(fn) >= 0; });
-      // Etapa com várias funções: as que ninguém marcou viram um aviso só, no fim.
-      if (step.fns.length > 1 && !withFn.length && !chosen.length) { ninguem.push(L.fnLabel(fn).toLowerCase()); return; }
-      // Só quem marcou esta função no perfil (quem já estava escolhido continua à vista, para poder tirar).
-      var list = withFn.concat(S.members.filter(function (m) { return withFn.indexOf(m) < 0 && chosen.some(function (c) { return c.u === m.user_id; }); }));
+      // Quem não marcou esta função (inclusive quem não marcou nenhuma) fica em "Outras pessoas da banda".
+      var others = S.members.filter(function (m) { return withFn.indexOf(m) < 0; });
+      var aberto = !!showAll[fn];
+      // Etapa com várias funções: as que ninguém marcou viram um aviso só, no fim (com o atalho de escalar mesmo assim).
+      if (step.fns.length > 1 && !withFn.length && !chosen.length && !aberto) { ninguem.push(fn); return; }
+      // Primeiro quem marcou a função; quem já estava escolhido continua à vista, para poder tirar.
+      var list = withFn.concat(others.filter(function (m) { return aberto || chosen.some(function (c) { return c.u === m.user_id; }); }));
       list.sort(function (a, b) {
         return (a.functions.indexOf(fn) >= 0 ? 0 : 1) - (b.functions.indexOf(fn) >= 0 ? 0 : 1) || (L.isOff(a.user_id, d.date) ? 1 : 0) - (L.isOff(b.user_id, d.date) ? 1 : 0) || a.name.localeCompare(b.name);
       });
       body.appendChild(h('div', { class: 'row' }, ic(L.fnIcon(fn), 16, 'accent'), h('span', { class: 'hi semi grow', style: { fontSize: '15px' } }, L.fnLabel(fn)),
         chosen.length ? h('span', { class: 'accent small' }, chosen.length + (chosen.length > 1 ? ' escolhidos' : ' escolhido')) : null));
-      if (!withFn.length) body.appendChild(U.body('Ninguém da banda marcou ' + L.fnLabel(fn).toLowerCase() + ' no perfil. Cada um marca em Eu › Meu perfil; o líder também pode marcar em Banda › Pessoas.', 'var(--muted)', 12));
+      if (!withFn.length) body.appendChild(U.body('Ninguém da banda marcou ' + L.fnLabel(fn).toLowerCase() + ' no perfil. Dá para escalar qualquer pessoa da banda em "Outras pessoas".', 'var(--muted)', 12));
       body.appendChild(h('div', { class: 'list' }, list.map(function (m) {
         var on = d.people.some(function (p) { return p.u === m.user_id && p.f === fn; });
         var off = L.isOff(m.user_id, d.date);
         var other = otherOnDay(m.user_id, d.date, exceptId);
+        var semFn = m.functions.indexOf(fn) < 0;
         var elsewhere = d.people.filter(function (p) { return p.u === m.user_id && p.f !== fn; }).map(function (p) { return L.fnLabel(p.f).toLowerCase(); });
         var sub = [off ? '⚠ não pode neste dia' : null, other ? 'já está em ' + other.title + (other.start_time ? ' (' + L.hhmm(other.start_time) + ')' : '') : null,
+          semFn ? (m.functions.length ? 'não marcou ' + L.fnLabel(fn).toLowerCase() : 'sem função marcada') : null,
           elsewhere.length ? 'também ' + elsewhere.join(', ') : null, timesInMonth(m.user_id, d.date, exceptId) + '× este mês'].filter(Boolean).join(' · ');
         return h('div', { class: 'li', onclick: function () {
           if (on) d.people = d.people.filter(function (p) { return !(p.u === m.user_id && p.f === fn); }); else d.people.push({ u: m.user_id, f: fn });
@@ -290,8 +295,14 @@
           h('div', { class: 'small', style: { color: off || other ? 'var(--warn)' : 'var(--muted)' } }, sub)),
           h('span', { class: 'check' + (on ? ' on' : '') }, on ? ic('Check', 16) : null));
       })));
+      var fora = others.filter(function (m) { return !chosen.some(function (c) { return c.u === m.user_id; }); }).length;
+      if (fora) body.appendChild(h('button', { class: 'textbtn', style: { alignSelf: 'flex-start' }, onclick: function () { showAll[fn] = !aberto; redraw(); } },
+        aberto ? 'Mostrar só quem marcou ' + L.fnLabel(fn).toLowerCase() : 'Outras pessoas da banda (' + fora + ')'));
     });
-    if (ninguem.length) body.appendChild(U.body('Ninguém da banda marcou no perfil: ' + ninguem.join(', ') + '. Cada um marca em Eu › Meu perfil; o líder também marca em Banda › Pessoas.', 'var(--muted)', 12));
+    if (ninguem.length) {
+      body.appendChild(U.body('Ninguém da banda marcou no perfil: ' + ninguem.map(function (f) { return L.fnLabel(f).toLowerCase(); }).join(', ') + '. Toque numa delas para escalar alguém mesmo assim.', 'var(--muted)', 12));
+      body.appendChild(h('div', { class: 'hscroll' }, ninguem.map(function (f) { return U.toggle(L.fnLabel(f), false, L.fnIcon(f), function () { showAll[f] = true; redraw(); }); })));
+    }
   }
   function addSlot(d, u, f) { if (!d.people.some(function (p) { return p.u === u && p.f === f; })) d.people.push({ u: u, f: f }); }
 
