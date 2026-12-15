@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.45.1', [
+      'Permissões: cada pessoa com os interruptores Pode montar escalas, Pode adicionar músicas e Pode editar áudio, como na ficha, e a explicação completa de quem pode o quê. Todos da banda veem.'
+    ]],
     ['1.45.0', [
       'Banda › Administrar a banda: Funções, Permissões, Equipes, Agenda fixa, Mural, Relatórios e Lixeira, cada um com o seu botão.',
       'Permissões: todas as pessoas numa lista, com Escalas, Músicas e Áudio para ligar ou desligar.',
@@ -384,7 +387,7 @@
     return U.panel('Administrar a banda', 'Settings2',
       grupo('Organização', [
         tile('Tags', 'Funções', semFn ? L.plural(semFn, 'pessoa sem função', 'pessoas sem função') : 'O que cada um faz', function () { L.go({ name: 'funcoes' }); }, semFn),
-        lider ? tile('ShieldCheck', 'Permissões', 'Quem pode o quê', function () { L.go({ name: 'permissoes' }); }) : null,
+        tile('ShieldCheck', 'Permissões', 'Quem pode o quê', function () { L.go({ name: 'permissoes' }); }),
         tile('UsersRound', 'Equipes fixas', 'Equipe A, B…', function () { L.go({ name: 'teams' }); }),
         tile('Trash2', 'Lixeira', '30 dias para voltar', function () { L.openTrash(); })
       ]),
@@ -401,30 +404,55 @@
   };
 
   // ------------------------------------------------------------------ Permissões (todas as pessoas numa lista)
+  // O que cada permissão libera: o mesmo texto no site, no Android (AdminScreens.kt) e no iPhone (AdminViews.swift).
+  L.PERM_INFO = [
+    ['Users', 'Todo mundo', null, ['Vê as escalas, confirma presença, diz "não posso" ou pede troca', 'Marca os dias que não pode e as próprias funções',
+      'Ouve as músicas no estúdio (volume, mudo, solo, repetir trecho)', 'Grava a própria voz e ajusta só a própria gravação', 'Conversa na banda e nas escalas e lê o mural']],
+    ['CalendarDays', 'Pode montar escalas', 'can_schedule', ['Cria, edita e apaga escalas; escala e troca pessoas (também a escala automática)',
+      'Escolhe as músicas da escala, a ordem, o tom do dia e quem canta cada música', 'Agenda fixa, equipes fixas, faltas, relatórios e lixeira']],
+    ['Library', 'Pode adicionar músicas', 'can_manage_songs', ['Adiciona, edita e apaga músicas do repertório (capa, letra, multitrack)',
+      'Põe músicas na escala, tira, muda a ordem e o tom do dia', 'Não escolhe quem canta (isso é de quem monta escalas)']],
+    ['AudioWaveform', 'Pode editar áudio', 'can_edit_audio', ['Ouve e aprova (ou pede para refazer) as gravações de voz da banda',
+      'Libera as vozes para os outros estudarem', 'Edita as faixas da banda no estúdio (mover, cortar, volume)']],
+    ['Crown', 'Só o líder', null, ['Tudo acima, sempre', 'Dá e tira permissões e passa a liderança', 'Cria e esconde funções do ministério e escreve no mural',
+      'Marca as partes da música (Intro, Verso, Refrão…)', 'Troca o código de convite, remove pessoas, assina o plano e exclui a banda']]
+  ];
+  var PERM_SUB = { can_schedule: 'Cria escalas e chama as pessoas', can_manage_songs: 'Coloca e edita músicas no repertório e põe músicas nas escalas', can_edit_audio: 'Aprova gravações e ajusta o estúdio' };
+  /** "Como funcionam as permissões": um cartão por permissão, com o que ela libera. */
+  L.permExplain = function () {
+    return h('div', { class: 'col', style: { gap: '10px' } }, L.PERM_INFO.map(function (p) {
+      return h('section', { class: 'panel', style: { gap: '6px' } },
+        h('div', { class: 'row', style: { gap: '8px' } }, ic(p[0], 18, 'accent'), h('span', { class: 'hi semi' }, p[1])),
+        h('ul', { class: 'permlist' }, p[3].map(function (t) { return h('li', null, t); })));
+    }));
+  };
   L.screen('permissoes', function () {
+    var lider = L.perm.leader();
     var root = h('div', { class: 'screen' }, U.topRow('Permissões', 'Quem pode o quê na banda'));
-    if (!L.perm.leader()) { root.appendChild(U.body('Só o líder muda as permissões.', 'var(--muted)', 13)); return root; }
-    root.appendChild(U.body('Toque para ligar ou desligar. Vale na hora, no site e nos apps. O líder pode tudo.', 'var(--muted)', 12));
-    var PERMS = [['can_schedule', 'Escalas', 'Monta escalas e chama as pessoas'], ['can_manage_songs', 'Músicas', 'Repertório e músicas das escalas'], ['can_edit_audio', 'Áudio', 'Aprova gravações e ajusta o estúdio']];
+    root.appendChild(U.body(lider ? 'Ligue ou desligue em cada pessoa. Vale na hora, no site e nos apps. As permissões se somam: dá para ter mais de uma.'
+      : 'Quem pode o quê na banda. Só o líder muda as permissões.', 'var(--muted)', 13));
     function set(mb, k, v) {
       L.run(async function () {
         var patch = {}; patch[k] = v;
         L.must(await sb.from('memberships').update(patch).eq('org_id', S.current.org.id).eq('user_id', mb.user_id));
-        await D.refresh(); L.render();
+        await D.refresh(); L.toast(v ? mb.name + ' agora: ' + L.PERM_INFO.find(function (p) { return p[2] === k; })[1].toLowerCase() + '.' : 'Permissão retirada.'); L.render();
       });
     }
     var ordem = S.members.slice().sort(function (a, b) { return (a.role === 'leader' ? 0 : 1) - (b.role === 'leader' ? 0 : 1) || a.name.localeCompare(b.name); });
-    root.appendChild(h('div', { class: 'list' }, ordem.map(function (mb) {
+    root.appendChild(h('div', { class: 'col', style: { gap: '10px' } }, ordem.map(function (mb) {
       var lid = mb.role === 'leader';
-      return h('div', { class: 'li', style: { flexDirection: 'column', alignItems: 'stretch', gap: '8px' } },
-        h('div', { class: 'row', style: { gap: '10px' } }, U.avatar(mb, 36), h('div', { class: 'grow hi semi ell' }, mb.name + (mb.user_id === L.uid() ? ' (você)' : '')),
+      var tem = L.PERM_INFO.filter(function (p) { return p[2] && mb[p[2]]; }).map(function (p) { var t = p[1].replace('Pode ', ''); return t.charAt(0).toUpperCase() + t.slice(1); });
+      return h('section', { class: 'panel', style: { gap: '8px' } },
+        h('div', { class: 'row', style: { gap: '10px' } }, U.avatar(mb, 38), h('div', { class: 'grow' }, h('div', { class: 'hi semi ell' }, mb.name + (mb.user_id === L.uid() ? ' (você)' : '')),
+          h('div', { class: 'muted small' }, lid ? 'Pode tudo' : tem.length ? tem.join(' · ') : 'Integrante (sem permissões extras)')),
           lid ? U.chip('Líder', 'accent', 'Crown') : null),
-        lid ? null : h('div', { class: 'row wrap', style: { gap: '6px' } }, PERMS.map(function (p) {
-          return U.toggle(p[1], !!mb[p[0]], null, function () { set(mb, p[0], !mb[p[0]]); });
-        })));
+        // Como era na ficha da pessoa: um interruptor por permissão, vale ao tocar.
+        lider && !lid ? L.PERM_INFO.filter(function (p) { return p[2]; }).map(function (p) {
+          return U.switchRow(p[1], PERM_SUB[p[2]], !!mb[p[2]], function (v) { set(mb, p[2], v); });
+        }) : null);
     })));
-    root.appendChild(U.panel('O que cada uma faz', 'Info', PERMS.map(function (p) { return U.keyValue(p[1], p[2]); }),
-      U.keyValue('Líder', 'Tudo, inclusive funções, mural e permissões')));
+    root.appendChild(h('h2', { class: 'gtitle' }, 'Como funcionam as permissões'));
+    root.appendChild(L.permExplain());
     return root;
   });
 
@@ -439,6 +467,7 @@
     // Administrar a banda (15/12/2026): um botão para cada coisa, num lugar só (antes ficavam espalhadas).
     var adm = L.adminTiles();
     if (adm) root.appendChild(adm);
+    else root.appendChild(h('div', { class: 'list' }, U.menuRow('ShieldCheck', 'Permissões', 'Quem pode o quê na banda e como funciona', function () { L.go({ name: 'permissoes' }); })));
 
     // Convidar: primeiro, à vista (antes ficava no fim da lista e ninguém achava)
     root.appendChild(U.panel('Convidar pessoas', 'UserPlus', L.inviteContent()));
