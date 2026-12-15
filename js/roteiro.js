@@ -699,10 +699,9 @@
 
   // ------------------------------------------------------------------ Equipe sem músicas (Banda, só o líder)
   Rt.loadOrgFlags = async function () {
-    S.musicOn = true;
-    if (!S.current) return;
+    if (!S.current) { S.musicOn = true; return; }
     var r = await sb.from('organizations').select('music_enabled').eq('id', S.current.org.id).maybeSingle();
-    if (!r.error && r.data && r.data.music_enabled === false) S.musicOn = false;
+    S.musicOn = !(!r.error && r.data && r.data.music_enabled === false);
     if (!S.musicOn && S.tab === 'musicas') S.tab = 'inicio';
   };
   Rt.musicPanel = function () {

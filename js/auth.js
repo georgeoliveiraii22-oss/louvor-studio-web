@@ -218,7 +218,7 @@
   function pick(b) {
     S.choosingBand = false; S.current = b; L.store.set('banda', b.org.id);
     L.render();
-    L.run(async function () { S.loading = true; try { await D.loadOrg(); } finally { S.loading = false; } L.render(); });
+    L.run(async function () { S.loading = true; try { await D.loadOrg(); D.saveCopy(); } finally { S.loading = false; } L.render(); });
   }
 
   /** Logo depois de entrar na banda: "O que você faz?" */

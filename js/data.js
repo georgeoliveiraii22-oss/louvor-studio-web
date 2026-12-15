@@ -41,38 +41,97 @@
     S.loading = true;
     try {
       var ms = must(await sb.from('memberships').select('*,org:organizations(id,name,invite_code,storage_limit_bytes,plan,billing_status,plan_paid_until,bonus_members)').eq('user_id', S.user.id));
-      S.memberships = ms.filter(function (m) { return m.org; });
+      var mems = ms.filter(function (m) { return m.org; });
       // Quantas pessoas em cada banda: sem escolha salva, abre a banda com mais gente (não uma vazia criada por engano).
-      if (S.memberships.length > 1) {
-        var all = await sb.from('memberships').select('org_id').in('org_id', S.memberships.map(function (m) { return m.org.id; }));
-        var count = {};
-        (all.data || []).forEach(function (x) { count[x.org_id] = (count[x.org_id] || 0) + 1; });
-        S.memberships.forEach(function (m) { m.people = count[m.org.id] || 1; });
-      }
+      // Corre junto com a carga da banda (só espera por ela quando não há banda salva).
+      var countP = mems.length > 1
+        ? sb.from('memberships').select('org_id').in('org_id', mems.map(function (m) { return m.org.id; })).then(function (all) {
+          var count = {};
+          (all.data || []).forEach(function (x) { count[x.org_id] = (count[x.org_id] || 0) + 1; });
+          mems.forEach(function (m) { m.people = count[m.org.id] || 1; });
+        })
+        : Promise.resolve();
+      S.memberships = mems;
       if (S.choosingBand && S.memberships.length) {
         // Acabou de entrar na conta: espera a pessoa tocar na banda (tela "Escolha a banda").
+        await countP;
         S.current = null;
       } else {
         S.choosingBand = false;
         var saved = L.store.get('banda', null);
+        var savedM = S.memberships.find(function (m) { return m.org.id === saved; });
+        if (!savedM) await countP;
         var biggest = S.memberships.slice().sort(function (a, b) { return (b.people || 1) - (a.people || 1); })[0];
-        S.current = S.memberships.find(function (m) { return m.org.id === saved; }) || biggest || null;
-        if (S.current) await D.loadOrg();
+        S.current = savedM || biggest || null;
+        if (S.current) { await Promise.all([D.loadOrg(), countP]); D.saveCopy(); }
+        else await countP;
       }
     } finally {
       S.loading = false;
     }
   };
 
+  // ------------------------------------------------------------------ Cópia da última abertura
+  // O servidor fica no Canadá: cada pedido leva ~0,4 s. Ao abrir o site já na conta, a banda aparece na hora
+  // como estava da última vez (cópia neste navegador) e o servidor atualiza em seguida. Sai junto com a conta.
+  var COPY_FIELDS = ['members', 'projects', 'services', 'tracksIdx', 'myParts', 'unavailable', 'announcements', 'teams', 'templates',
+    'storageUsed', 'orgFunctions', 'readiness', 'lastMessages', 'unread', 'seen', 'musicOn', 'isAdmin',
+    'availability', 'wishes', 'scheduleRules', 'pairs', 'avatarUrls', 'coverUrls', 'church'];
+  D.saveCopy = function () {
+    if (!S.user || !S.current) return;
+    var c = { uid: S.user.id, at: Date.now(), org: S.current.org.id, memberships: S.memberships, s: {} };
+    COPY_FIELDS.forEach(function (k) { c.s[k] = S[k]; });
+    try { localStorage.setItem('louvor.carga', JSON.stringify(c)); } catch (e) { /* sem espaço: só não guarda */ }
+  };
+  /** Mostra a cópia (true) ou não há cópia desta conta (false). */
+  D.loadCopy = function () {
+    var c = L.store.get('carga', null);
+    if (!c || !S.user || c.uid !== S.user.id || !c.memberships) return false;
+    var saved = L.store.get('banda', null);
+    if (saved && saved !== c.org) return false;   // trocou de banda depois da cópia
+    var cur = c.memberships.find(function (m) { return m.org && m.org.id === c.org; });
+    if (!cur) return false;
+    COPY_FIELDS.forEach(function (k) { if (c.s[k] !== undefined) S[k] = c.s[k]; });
+    // Links das fotos vencem em 6 h (os da igreja em 24 h): velhos demais, espera os novos.
+    if (Date.now() - c.at > 5 * 3600000) {
+      S.avatarUrls = {}; S.coverUrls = {};
+      if (S.church) S.church = Object.assign({}, S.church, { logo: null, wall: null });
+    }
+    S.items = {}; S.planTemplates = null;
+    S.memberships = c.memberships;
+    S.current = cur;
+    return true;
+  };
+  D.dropCopy = function () { L.store.set('carga', null); };
+
   D.loadOrg = async function () {
     var org = S.current.org.id;
+    // Tudo que só precisa da banda sai junto (antes eram ~8 esperas seguidas, ~0,4 s cada).
+    var servicesP = D.services(org);
+    var extrasP = Promise.all([D.refreshMessages(), L.roteiro ? L.roteiro.loadOrgFlags().catch(function () { /* sem a migração 0043 */ }) : null, L.auto ? L.auto.load().catch(function () { /* sem a migração 0032 */ }) : null, L.igreja.load().catch(function () { /* sem a migração 0021 */ }),
+      sb.rpc('admin_is').then(function (r) { S.isAdmin = !r.error && r.data === true; }, function () { S.isAdmin = false; })]);
+    extrasP.catch(function () { /* tratado no fim */ });
     var r = await Promise.all([
       sb.from('memberships').select('*').eq('org_id', org),
-      sb.from('projects').select('*').eq('org_id', org).order('created_at', { ascending: false })
+      sb.from('projects').select('*').eq('org_id', org).order('created_at', { ascending: false }),
+      sb.from('unavailability').select('user_id,day').eq('org_id', org),
+      sb.from('announcements').select('*').eq('org_id', org).order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(50),
+      sb.from('teams').select('*,team_members(user_id,function)').eq('org_id', org).order('name'),
+      sb.from('service_templates').select('*').eq('org_id', org).order('weekday').order('start_time'),
+      sb.rpc('org_storage_used', { _org: org }),
+      sb.from('org_functions').select('*').eq('org_id', org)
     ]);
     var ms = must(r[0]);
-    S.projects = must(r[1]);
-    var profs = ms.length ? must(await sb.from('profiles').select('*').in('id', ms.map(function (m) { return m.user_id; }))) : [];
+    var projects = must(r[1]);
+    var ids = projects.map(function (p) { return p.id; });
+    var more = await Promise.all([
+      ms.length ? sb.from('profiles').select('*').in('id', ms.map(function (m) { return m.user_id; })) : Promise.resolve({ data: [] }),
+      ids.length ? D.trackRows(ids) : Promise.resolve({ data: [] }),
+      ids.length ? sb.from('project_parts').select('project_id,name,assigned_user').eq('assigned_user', S.user.id).in('project_id', ids) : Promise.resolve({ data: [] }),
+      servicesP
+    ]);
+    S.projects = projects;
+    var profs = must(more[0]);
     var byId = {};
     profs.forEach(function (p) { byId[p.id] = p; });
     S.members = ms.map(function (m) {
@@ -87,33 +146,20 @@
     var mine = ms.find(function (m) { return m.user_id === S.user.id; });
     if (mine) Object.assign(S.current, mine, { org: S.current.org });
 
-    var ids = S.projects.map(function (p) { return p.id; });
-    var more = await Promise.all([
-      ids.length ? D.trackRows(ids) : Promise.resolve({ data: [] }),
-      ids.length ? sb.from('project_parts').select('project_id,name,assigned_user').eq('assigned_user', S.user.id).in('project_id', ids) : Promise.resolve({ data: [] }),
-      D.services(org),
-      sb.from('unavailability').select('user_id,day').eq('org_id', org),
-      sb.from('announcements').select('*').eq('org_id', org).order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(50),
-      sb.from('teams').select('*,team_members(user_id,function)').eq('org_id', org).order('name'),
-      sb.from('service_templates').select('*').eq('org_id', org).order('weekday').order('start_time'),
-      sb.rpc('org_storage_used', { _org: org }),
-      sb.from('org_functions').select('*').eq('org_id', org)
-    ]);
-    S.orgFunctions = soft(more[8]);   // sem a migração 0065: vazio (só as padrão)
+    S.orgFunctions = soft(r[7]);   // sem a migração 0065: vazio (só as padrão)
     S.tracksIdx = {};
-    soft(more[0]).forEach(function (t) { (S.tracksIdx[t.project_id] = S.tracksIdx[t.project_id] || []).push(t.id); });
+    soft(more[1]).forEach(function (t) { (S.tracksIdx[t.project_id] = S.tracksIdx[t.project_id] || []).push(t.id); });
     S.myParts = {};
-    soft(more[1]).forEach(function (p) { (S.myParts[p.project_id] = S.myParts[p.project_id] || []).push(p.name); });
-    S.services = more[2];
+    soft(more[2]).forEach(function (p) { (S.myParts[p.project_id] = S.myParts[p.project_id] || []).push(p.name); });
+    S.services = more[3];
     S.unavailable = {};
-    soft(more[3]).forEach(function (u) { (S.unavailable[u.user_id] = S.unavailable[u.user_id] || []).push(u.day); });
-    S.announcements = soft(more[4]);
-    S.teams = soft(more[5]).map(function (t) { return { id: t.id, name: t.name, members: (t.team_members || []).map(function (x) { return { user_id: x.user_id, function: x.function }; }) }; });
-    S.templates = soft(more[6]);
-    S.storageUsed = Number(more[7].data) || 0;
+    soft(r[2]).forEach(function (u) { (S.unavailable[u.user_id] = S.unavailable[u.user_id] || []).push(u.day); });
+    S.announcements = soft(r[3]);
+    S.teams = soft(r[4]).map(function (t) { return { id: t.id, name: t.name, members: (t.team_members || []).map(function (x) { return { user_id: x.user_id, function: x.function }; }) }; });
+    S.templates = soft(r[5]);
+    S.storageUsed = Number(r[6].data) || 0;
     S.items = {}; S.planTemplates = null;
-    await Promise.all([D.readiness(), D.refreshMessages(), D.loadImages(), L.roteiro ? L.roteiro.loadOrgFlags().catch(function () { /* sem a migração 0043 */ }) : null, L.auto ? L.auto.load().catch(function () { /* sem a migração 0032 */ }) : null, L.igreja.load().catch(function () { /* sem a migração 0021 */ }),
-      sb.rpc('admin_is').then(function (r) { S.isAdmin = !r.error && r.data === true; }, function () { S.isAdmin = false; })]);
+    await Promise.all([D.readiness(), D.loadImages(), extrasP]);
   };
 
   D.loadImages = async function () {

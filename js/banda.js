@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.44.2', [
+      'O site abre mais rápido: a sua banda aparece na hora, como estava da última vez, e se atualiza sozinha em seguida.'
+    ]],
     ['1.44.1', [
       'Quem pode adicionar músicas agora também põe músicas na escala, tira, muda a ordem e o tom do dia.'
     ]],
@@ -415,7 +418,7 @@
             L.run(async function () {
               try {
                 L.must(await sb.rpc('leave_organization', { _org: m.org.id }));
-                L.store.set('banda', null);
+                L.store.set('banda', null); D.dropCopy();
                 close();
                 S.current = null; S.choosingBand = true; S.stack = [{ name: 'main' }]; S.tab = 'inicio';
                 await D.refresh();
@@ -460,7 +463,7 @@
                 }
                 L.must(await sb.rpc('delete_organization', { _org: m.org.id, _name: st.typed.trim() }));
                 try { await sb.functions.invoke('r2', { body: { action: 'empty_trash' } }); } catch (x) { /* a lixeira espera a função ser atualizada */ }
-                L.store.set('banda', null);
+                L.store.set('banda', null); D.dropCopy();
                 close();
                 S.current = null; S.choosingBand = true; S.stack = [{ name: 'main' }]; S.tab = 'inicio';
                 await D.refresh();

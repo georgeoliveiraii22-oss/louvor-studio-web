@@ -8,10 +8,11 @@
   S.church = { logo: null, wall: null, logoPath: null, wallPath: null };
 
   C.load = async function () {
-    S.church = { logo: null, wall: null, logoPath: null, wallPath: null };
-    if (!S.current) return;
+    // Só troca quando a resposta chega (a cópia da última abertura continua na tela enquanto isso).
+    var vazio = { logo: null, wall: null, logoPath: null, wallPath: null };
+    if (!S.current) { S.church = vazio; return; }
     var r = await sb.from('organizations').select('logo_path,wallpaper_path').eq('id', S.current.org.id).maybeSingle();
-    if (r.error || !r.data) return;
+    if (r.error || !r.data) { S.church = vazio; return; }
     var paths = [r.data.logo_path, r.data.wallpaper_path].filter(Boolean);
     var u = {};
     if (paths.length) {

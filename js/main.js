@@ -3,7 +3,7 @@
   'use strict';
   var L = window.L, S = L.S, h = L.h, U = L.ui, D = L.data, A = L.auth;
 
-  L.VERSION = '1.44.1';
+  L.VERSION = '1.44.2';
 
   /** Antes das abas: apresentação, entrar, carregando, criar banda, "o que você faz". Nulo = abas normais. */
   L.rootView = function () {
@@ -31,6 +31,7 @@
         // Saiu: limpa tudo.
         S.loggedIn = false; S.user = null; S.memberships = []; S.current = null; S.members = []; S.projects = []; S.services = [];
         S.stack = [{ name: 'main' }]; S.tab = 'inicio'; S.viewAsMember = false; S.entry = null; S.choosingBand = false; loadedFor = null;
+        D.dropCopy();   // a cópia da banda sai junto com a conta
         if (L.studio) L.studio.stopAll();
       }
       L.render();
@@ -42,12 +43,15 @@
     loadedFor = uid;
     // Entrou agora pela tela de login (não é só o site abrindo já logado): escolhe a banda primeiro.
     if (S.entry) S.choosingBand = true;
+    // Abrindo o site já na conta: a banda aparece na hora como estava da última vez; o servidor atualiza em seguida.
+    var copy = !S.entry && D.loadCopy();
     S.entry = null;
     S.loading = true; // senão a tela de criar banda pisca antes de carregar
     if (A.loginState) A.loginState = null;
     L.render();
     try { await D.refresh(); } catch (e) { L.toast(L.errorText(e)); }
-    L.render();
+    // Com a cópia na tela, não atrapalha quem já está numa janela ou noutra tela (o que chegou aparece no próximo toque).
+    if (!copy || (L.route().name === 'main' && S.tab !== 'conversa' && !document.querySelector('.scrim,.sheetwrap'))) L.render();
     setTimeout(function () { if (L.avisos) L.avisos.check(); }, 900);   // mensagens do app (0050)
     L.sb.rpc('app_ping', { _plataforma: 'site', _versao: L.VERSION }).then(function () {}, function () {});   // CRM (0051)
   }
