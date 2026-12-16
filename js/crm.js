@@ -297,7 +297,9 @@
     var n = Math.ceil(r / DIA); return n === 1 ? 'falta 1 dia' : 'faltam ' + n + ' dias';
   }
   function pago(b) { return !!b.plano && b.plano !== 'free'; }
-  function lsLiveComprado(b) { return pago(b) && (!!b.ls_live_incluso || (!!b.ls_live_fonte && (!b.ls_live_ate || ms(b.ls_live_ate) > Date.now()))); }
+  /** LS Live de cortesia (0072): liberado no painel, vale em qualquer plano (até no Grátis). */
+  function lsLiveCortesia(b) { return b.ls_live_fonte === 'cortesia' && (!b.ls_live_ate || ms(b.ls_live_ate) > Date.now()); }
+  function lsLiveComprado(b) { return lsLiveCortesia(b) || (pago(b) && (!!b.ls_live_incluso || (!!b.ls_live_fonte && (!b.ls_live_ate || ms(b.ls_live_ate) > Date.now())))); }
   /** Os testes que importam: a Biblioteca só no Grátis (no plano pago ela já vem) e o LS Live enquanto não foi comprado. */
   function testesDe(b) {
     var l = [];
@@ -317,6 +319,7 @@
       if (b.situacao_pagamento === 'cancelado' || b.situacao_pagamento === 'vencido') return { k: 'atencao', rot: 'Cancelou', det: pl + ate + extra };
       return { k: 'pagando', det: pl + (b.pago_por === 'apple' ? ' pela Apple' : b.pago_por === 'google' ? ' pela Google Play' : b.pago_por === 'asaas' ? ' pelo site' : '') + (b.pago_ate ? ' · renova ' + dataDia(b.pago_ate) : '') + extra, ate: ls && ls.ate };
     }
+    if (lsLiveCortesia(b)) return { k: 'cortesia', det: 'Plano Grátis com o LS Live liberado sem cobrança' + (b.ls_live_ate ? ' até ' + dataDia(b.ls_live_ate) : '') };
     if (at.length) return { k: 'teste', det: at.map(function (x) { return x.nome + ': ' + prazo(x.ate); }).join(' · '), ate: at[0].ate };
     var fim = t.slice().sort(function (x, y) { return ms(y.ate) - ms(x.ate); })[0];
     if (fim) return { k: 'acabou', det: fim.nome + ' ' + prazo(fim.ate), fim: fim.ate };
@@ -510,7 +513,22 @@
     // Cortesia (0067): pessoas e espaço a mais, por cima do plano. O formulário guarda o que a pessoa digitou entre um render e outro.
     if (!C.cort || C.cort.id !== b.id) C.cort = { id: b.id, pessoas: String(b.bonus_pessoas || 0), gb: String(Math.round((b.bonus_espaco || 0) / GB * 10) / 10).replace('.', ',') };
     var cort = C.cort, temCortesia = (b.bonus_pessoas || 0) > 0 || (b.bonus_espaco || 0) > 0;
-    var ls = lsLiveComprado(b) ? (b.ls_live_incluso ? 'Incluso no plano ' + planoNome(b.plano) : 'Comprado' + (b.ls_live_ate ? ', vale até ' + data(b.ls_live_ate) : ', sem prazo')) : null;
+    var ls = lsLiveCortesia(b) ? 'Cortesia' + (b.ls_live_ate ? ', vale até ' + data(b.ls_live_ate) : ', sem prazo')
+      : lsLiveComprado(b) ? (b.ls_live_incluso ? 'Incluso no plano ' + planoNome(b.plano) : 'Comprado' + (b.ls_live_ate ? ', vale até ' + data(b.ls_live_ate) : ', sem prazo')) : null;
+    // LS Live de cortesia (0072): o formulário guarda a data digitada entre um render e outro
+    if (!C.lsc || C.lsc.id !== b.id) C.lsc = { id: b.id, ate: lsLiveCortesia(b) && b.ls_live_ate ? String(b.ls_live_ate).slice(0, 10) : '' };
+    var lsc = C.lsc, lsPago = !!b.ls_live_fonte && b.ls_live_fonte !== 'cortesia' && b.ls_live_fonte !== 'manual' && lsLiveComprado(b);
+    async function salvarLs(ligar, btn) {
+      if (ligar && lsc.ate && new Date(lsc.ate + 'T23:59:59') <= new Date()) { toast('A data precisa ser depois de hoje.'); return; }
+      btn.disabled = true;
+      var r = await sb.rpc('admin_ls_live_cortesia', { _org: b.id, _ligar: ligar, _ate: ligar && lsc.ate ? new Date(lsc.ate + 'T23:59:59').toISOString() : null });
+      btn.disabled = false;
+      if (r.error) { toast(/admin_ls_live_cortesia/.test(r.error.message) ? 'Falta rodar a migração 0072 (LS Live de cortesia) no Supabase, no SQL Editor.' : r.error.message); return; }
+      var d = r.data || {};
+      b.ls_live_ate = d.ls_live_ate || null; b.ls_live_fonte = d.ls_live_fonte || null;
+      C.lsc = null;
+      toast(ligar ? 'LS Live liberado de cortesia.' : 'LS Live de cortesia tirado.'); render();
+    }
     return h('div', { class: 'crm-fundo', onclick: function (e) { if (e.target.classList.contains('crm-fundo')) fechar(); } },
       h('aside', { class: 'crm-ficha', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Banda ' + b.nome },
         h('div', { class: 'crm-ficha-top' },
@@ -564,7 +582,16 @@
               b.bonus_pessoas = d.bonus_pessoas; b.bonus_espaco = d.bonus_espaco; b.espaco_limite = d.espaco_limite; b.limite_pessoas = d.limite_pessoas;
               C.cort = null;
               toast(pessoas || gbs ? 'Cortesia salva.' : 'Cortesia tirada. A banda volta ao limite do plano.'); render();
-            } }, 'Salvar a cortesia')),
+            } }, 'Salvar a cortesia'),
+            h('div', { class: 'crm-largo', style: { borderTop: '1px solid var(--line)', marginTop: '6px', paddingTop: '12px' } },
+              h('div', { class: 'semi hi' }, 'LS Live de cortesia'),
+              h('div', { class: 'muted small' }, lsPago ? 'Esta banda já paga o LS Live. A cortesia não muda o que é pago.'
+                : lsLiveCortesia(b) ? 'Liberado' + (b.ls_live_ate ? ' até ' + data(b.ls_live_ate) : ', sem prazo') + '. Vale em qualquer plano, até no Grátis.'
+                : 'Libere o LS Live (REAPER) sem cobrança. Vale em qualquer plano, até no Grátis. Sem data = sem prazo.')),
+            lsPago ? null : h('label', { class: 'crm-sel' }, h('span', { class: 'muted small' }, 'Até (opcional)'),
+              h('input', { class: 'crm-in', type: 'date', value: lsc.ate, oninput: function (e) { lsc.ate = e.target.value; } })),
+            lsPago ? null : h('button', { class: 'btn crm-btn', onclick: function (e) { salvarLs(true, e.target); } }, lsLiveCortesia(b) ? 'Salvar o LS Live' : 'Liberar o LS Live'),
+            !lsPago && lsLiveCortesia(b) ? h('button', { class: 'btn2 crm-btn', onclick: function (e) { salvarLs(false, e.target); } }, 'Tirar o LS Live') : null),
           h('div', { class: 'crm-mini' },
             mini('Pessoas', b.pessoas), mini('Usaram na semana', b.ativos_7), mini('Usaram no mês', b.ativos_30),
             mini('Músicas', b.musicas), mini('Da Biblioteca', b.da_biblioteca), mini('Com multitrack', b.com_multitrack),
