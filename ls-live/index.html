@@ -115,7 +115,7 @@
         <figure class="lsl-janela"><img src="img/compacto.webp" width="1280" height="260" loading="lazy" alt="O LS Live compacto: uma faixa baixa com Tocar, a música e a parte, Repetir e os quadradinhos em fileira."></figure>
         <div class="lsl-rec-txt">
           <h3>Do tamanho que o palco pedir</h3>
-          <p>Encaixe o LS Live embaixo do REAPER ou deixe numa janela à parte. Ele diminui junto com a janela e, bem baixinho, vira uma faixa com tudo que importa no culto.</p>
+          <p>Encaixe o LS Live embaixo do REAPER ou deixe numa janela à parte, que fica fora do caminho quando você mexe no REAPER e volta com Alt+Tab. F11 deixa em tela cheia. Ele diminui junto com a janela e, bem baixinho, vira uma faixa com tudo que importa no culto.</p>
         </div>
       </article>
 
@@ -129,6 +129,8 @@
             <li>VS para a mesa, teclado em estéreo, o que a sua igreja usar</li>
             <li>Tirar as faixas do master com um toque</li>
             <li>Corrigiu uma parte no REAPER? Envie e ela já aparece no app</li>
+            <li>Tela Mix no ao vivo: volume, mudo e solo de cada faixa, em pé como no mixer do REAPER, na cor da faixa</li>
+            <li>Os ajustes do Mix ficam salvos por música e voltam na próxima escala</li>
           </ul>
         </div>
       </article>
@@ -140,7 +142,8 @@
       <ol class="lsl-ol">
         <li><b>Baixe e descompacte.</b> Clique com o botão direito no arquivo <i>LS-Live.zip</i> › Extrair tudo.</li>
         <li><b>No REAPER, abra o instalador.</b> Menu <i>Actions</i> › <i>Show action list</i> › <i>New action</i> › <i>Load ReaScript…</i> e escolha <i>Instalar o LS Live.lua</i>, dentro da pasta LS Live. Depois clique em <i>Run</i>.</li>
-        <li><b>Pronto.</b> Aparece uma barrinha com o ícone do LS Live. Um clique abre a janela. Para atualizar, baixe de novo e repita.</li>
+        <li><b>Feche e abra o REAPER uma vez.</b> Na primeira instalação, o LS Live coloca junto a extensão da janela solta, que o REAPER só liga ao abrir de novo.</li>
+        <li><b>Pronto.</b> Aparece uma barrinha com o ícone do LS Live. Um clique abre a janela. Para atualizar, use <i>⋯</i> › <i>Geral</i> › <i>Atualizar agora</i>, ou baixe de novo e repita.</li>
       </ol>
       <a class="btn lsl-baixar" href="LS-Live.zip" download>
         <svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
@@ -190,7 +193,7 @@
     <section class="lsl-faq"><div class="wrap">
       <h2 class="lsl-h2">Perguntas</h2>
       <details><summary>Dá para experimentar antes de assinar?</summary><p>Sim. Instale, entre com a sua conta e aperte "Começar os 7 dias grátis". Vale para a banda toda, uma vez por banda, sem cartão. Depois dos 7 dias, para continuar, o líder adiciona o LS Live em Planos.</p></details>
-      <details><summary>Precisa de internet no culto?</summary><p>Só para montar a escala, quando as músicas são baixadas. Depois de montada, toca tudo do computador. Se a internet cair no dia, o LS Live continua abrindo por até 7 dias desde a última vez que conferiu o plano.</p></details>
+      <details><summary>Precisa de internet no culto?</summary><p>Só para baixar música nova. O que já foi baixado fica no computador: sem internet, o LS Live abre, monta a escala e toca ao vivo com o que já está ali.</p></details>
       <details><summary>Quem da banda pode usar?</summary><p>Qualquer pessoa da banda que tenha o LS Live, com a própria conta do Louvor Studio, em qualquer computador. Corrigir as partes no app continua sendo coisa do líder.</p></details>
       <details><summary>Funciona com qual controlador?</summary><p>Qualquer controlador ou teclado MIDI que o REAPER reconheça. Ligue o controlador como entrada nas preferências do REAPER (Audio › MIDI Devices) e use o botão direito em um quadradinho para escolher o pad.</p></details>
       <details><summary>Dá para controlar pelo celular?</summary><p>Sim. No LS Live, botão <i>⋯</i> › <i>Ao vivo e celular</i> › <i>Controle pelo celular</i> › <i>Ligar</i>, e feche e abra o REAPER uma vez. Depois, qualquer celular no mesmo Wi-Fi do computador abre o endereço que aparece ali e vira um controle remoto: partes, tocar e parar, repetir, final, tom e andamento. Não precisa instalar nada no celular.</p></details>
