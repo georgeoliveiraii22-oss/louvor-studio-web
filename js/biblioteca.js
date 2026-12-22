@@ -1,5 +1,5 @@
-// Biblioteca do Louvor Studio (migração 0048): multitracks cedidas pelos produtores para as bandas de plano pago.
-// Todos veem o catálogo; ouvir e adicionar ao repertório, só banda de plano pago (o servidor confere).
+// Biblioteca do Louvor Studio (migração 0048): multitracks cedidas pelos produtores, grátis para todas as bandas
+// desde a migração 0073 (22/12/2026). Quem adiciona é o líder ou quem cuida das músicas (o servidor confere).
 // "Adicionar ao repertório" cria a música na banda apontando para os mesmos arquivos (guardados uma vez só no R2),
 // mas o tamanho dela conta no espaço da banda, como se a banda tivesse subido (o servidor confere o espaço livre).
 (function () {
@@ -8,11 +8,8 @@
   var B = { org: null, list: null, loading: false, q: '', acesso: null };
 
   function tamanho(b) { return b >= 1073741824 ? (b / 1073741824).toFixed(1).replace('.', ',') + ' GB' : Math.max(1, Math.round(b / 1048576)) + ' MB'; }
-  function planoPago() { var o = S.current && S.current.org; return !!o && (o.plan || 'free') !== 'free'; }
-  // Liberada = plano pago ou os 7 dias grátis da Biblioteca (migração 0053; sem ela, só o plano pago).
-  function pago() { return planoPago() || !!(B.acesso && B.acesso.org === (S.current && S.current.org.id) && B.acesso.liberada); }
-  function emTeste() { return !planoPago() && pago() && B.acesso.teste_ate; }
-  function dataCurta(d) { return new Date(d).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }); }
+  // Grátis para todas as bandas (0073): sempre liberada. Cada música adicionada conta no espaço do plano da banda.
+  function pago() { return true; }
   L.bibliotecaLiberada = pago;
 
   /** Carrega o catálogo da banda atual (uma vez; `force` busca de novo). Sem a migração 0048, fica vazio. */
@@ -21,12 +18,6 @@
     if (!org) return Promise.resolve([]);
     if (!force && B.org === org && (B.list || B.loading)) return Promise.resolve(B.list || []);
     B.org = org; B.loading = true;
-    sb.rpc('biblioteca_acesso', { _org: org }).then(function (r) {
-      var a = !r.error && r.data && r.data[0];
-      var antes = pago();
-      B.acesso = a ? { org: org, liberada: !!a.liberada, teste_ate: a.em_teste ? a.teste_ate : null } : null;
-      if (antes !== pago()) L.render();
-    }, function () {});
     return sb.rpc('biblioteca_listar', { _org: org }).then(function (r) {
       B.loading = false;
       if (B.org !== org) return [];
@@ -47,7 +38,7 @@
       h('span', { class: 'circle soft' }, ic('LibraryBig', 19)),
       h('div', { class: 'grow' },
         h('div', { class: 'hi semi', style: { fontSize: '15px' } }, 'Biblioteca do Louvor Studio'),
-        h('div', { class: 'muted small' }, L.plural(n, 'multitrack', 'multitracks') + (emTeste() ? ' · grátis até ' + dataCurta(B.acesso.teste_ate) : pago() ? ' para a sua banda' : ' · nos planos pagos'))),
+        h('div', { class: 'muted small' }, L.plural(n, 'multitrack', 'multitracks') + ' · grátis para a sua banda')),
       ic('ChevronRight', 18, 'muted'));
   };
 
@@ -85,7 +76,6 @@
 
   L.screen('biblioteca', function () {
     L.biblioteca();
-    var lider = S.current && S.current.role === 'leader';
     var lista;
     var box = h('div', { class: 'col', style: { gap: 0 } });
     function fill() {
@@ -99,21 +89,11 @@
     fill();
     return h('div', { class: 'screen', style: { gap: '14px', paddingBottom: '40px' } },
       U.topRow('Biblioteca', 'Multitracks do Louvor Studio'),
-      U.body('Multitracks cedidas por autores e produtores para as bandas de plano pago. Adicione ao repertório e ensaie como as suas. Cada música conta no espaço do plano da banda.', 'var(--muted)', 14),
-      !pago() ? h('div', { class: 'note' },
-        h('div', { class: 'row warn bold tiny', style: { letterSpacing: '1px' } }, ic('Sparkles', 16), 'PLANOS PAGOS'),
-        U.body('A Biblioteca é um benefício dos planos pagos. ' + (lider ? 'Assine um plano para a banda ouvir e adicionar estas multitracks.' : 'Fale com o líder da banda.'), 'var(--hi)'),
-        h('a', { class: 'btn2 full', href: 'planos/?atual=' + encodeURIComponent((S.current && S.current.org.plan) || 'free'), target: '_blank', rel: 'noopener', style: { textDecoration: 'none', marginTop: '8px' } },
-          ic('Sparkles', 18), lider ? 'Ver planos e assinar' : 'Ver os planos')) : null,
-      emTeste() ? h('div', { class: 'note' },
-        h('div', { class: 'row bold tiny', style: { letterSpacing: '1px', color: 'var(--accent-text)' } }, ic('Gift', 16), '7 DIAS GRÁTIS'),
-        U.body('A sua banda pode ouvir e adicionar as músicas da Biblioteca até ' + dataCurta(B.acesso.teste_ate) + '. Depois, se a banda não assinar um plano, as músicas da Biblioteca ficam indisponíveis.', 'var(--hi)'),
-        lider ? h('a', { class: 'btn2 full', href: 'planos/?atual=' + encodeURIComponent((S.current && S.current.org.plan) || 'free'), target: '_blank', rel: 'noopener', style: { textDecoration: 'none', marginTop: '8px' } },
-          ic('Sparkles', 18), 'Ver os planos') : null) : null,
-      pago() && !L.perm.songs() ? U.body('Quem adiciona é o líder ou quem cuida das músicas da banda.', 'var(--muted)', 13) : null,
+      U.body('Multitracks cedidas por autores e produtores, grátis para todas as bandas. Adicione ao repertório e ensaie como as suas. Cada música adicionada usa o espaço do plano da banda, e esse espaço não volta se ela for apagada depois.', 'var(--muted)', 14),
+      !L.perm.songs() ? U.body('Quem adiciona é o líder ou quem cuida das músicas da banda.', 'var(--muted)', 13) : null,
       (B.list || []).length > 8 ? U.field(B.q, 'Buscar na biblioteca', function (v) { B.q = v; fill(); }) : null,
       box,
-      h('div', { class: 'muted small', style: { marginTop: '8px' } }, 'O Louvor Studio não vende multitracks: a biblioteca é um benefício dos planos pagos. As músicas são para ensaiar e tocar na sua banda, pelo Louvor Studio. ',
+      h('div', { class: 'muted small', style: { marginTop: '8px' } }, 'O Louvor Studio não vende multitracks: a biblioteca é grátis para as bandas. As músicas são para ensaiar e tocar na sua banda, pelo Louvor Studio. ',
         h('a', { href: 'termos/#biblioteca', target: '_blank', rel: 'noopener' }, 'Termos de Uso')));
   });
 })();

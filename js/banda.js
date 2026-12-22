@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.46.0', [
+      'Biblioteca do Louvor Studio grátis para todas as bandas, em qualquer plano. Cada música adicionada usa o espaço do plano da banda.'
+    ]],
     ['1.45.1', [
       'Permissões: cada pessoa com os interruptores Pode montar escalas, Pode adicionar músicas e Pode editar áudio, como na ficha, e a explicação completa de quem pode o quê. Todos da banda veem.'
     ]],

@@ -407,13 +407,12 @@
       h('div', { class: 'hi semi grow' }, 'Letra'), ic('ExternalLink', 16, 'muted')));
     if (p.audio_url) out.push(U.clickRow(function () { U.openUrl(p.audio_url); }, h('span', { class: 'circle', style: { color: 'var(--text)' } }, ic('Music', 18)),
       h('div', { class: 'hi semi grow' }, 'Ouvir o áudio'), ic('ExternalLink', 16, 'muted')));
-    var daBib = !!p.library_song_id, bibTrava = daBib && !(L.bibliotecaLiberada ? L.bibliotecaLiberada() : (S.current.org.plan || 'free') !== 'free');
+    var daBib = !!p.library_song_id, bibTrava = false;   // a Biblioteca é grátis para todas as bandas (0073)
     if (daBib) {
       var bi = L.bibliotecaItem ? L.bibliotecaItem(p.library_song_id) : null;
       out.push(h('div', { class: 'note' },
         h('div', { class: 'row bold tiny', style: { letterSpacing: '1px', color: 'var(--accent-text)' } }, ic('LibraryBig', 16), 'DA BIBLIOTECA DO LOUVOR STUDIO'),
-        U.body(bibTrava ? 'Esta multitrack é da Biblioteca, um benefício dos planos pagos. Com a banda num plano pago, ela volta a tocar.'
-          : 'Multitrack da Biblioteca, um benefício dos planos pagos. Ela conta no espaço da banda.' + (bi && bi.credito ? ' ' + bi.credito + '.' : ''), 'var(--hi)')));
+        U.body('Multitrack da Biblioteca do Louvor Studio, grátis para a banda. Ela conta no espaço da banda, mesmo se for apagada depois.' + (bi && bi.credito ? ' ' + bi.credito + '.' : ''), 'var(--hi)')));
     }
     if (bibTrava) multi = false;
     out.push(U.btn('Ouvir com multitrack', 'Headphones', function () { close(); setTimeout(function () { L.go({ name: 'studio', id: p.id }); }, 150); }, { full: true, tall: true, disabled: !multi }));

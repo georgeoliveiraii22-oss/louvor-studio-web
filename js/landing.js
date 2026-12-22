@@ -113,7 +113,7 @@
         h('div', { class: 'pic chatpic' }, escalaDemo())),
       feat('O repertório inteiro, na mão.',
         'Cada música com a capa, o tom, o BPM, a letra, a cifra e a multitrack. Procure pelo nome, pelo artista ou pelo tom e abra direto no estúdio.',
-        [point('Search', 'Busque por música, artista ou tom.'), point('Library', 'Biblioteca do Louvor Studio: multitracks prontas nos planos pagos.'), point('SunMoon', 'Modo claro e escuro, como você preferir.')],
+        [point('Search', 'Busque por música, artista ou tom.'), point('Library', 'Biblioteca do Louvor Studio: multitracks prontas, grátis para a banda.'), point('SunMoon', 'Modo claro e escuro, como você preferir.')],
         h('div', { class: 'pic' },
           phone('img/cel-repertorio-claro.webp', 'O repertório no celular, no modo claro: capas, tom e se a música tem multitrack.',
             { cls: 'front', pose: { rx: 2, ry: -10, rz: 2 }, from: { y: 70, rx: 2, ry: -10, rz: 2 }, depth: 40 }),
@@ -175,7 +175,7 @@
     var qa = [
       ['O que é o Louvor Studio?', 'Um app para bandas de louvor: escalas, repertório, ensaio com multitrack, gravação da sua voz e a conversa da banda, num lugar só.'],
       ['É grátis?', 'Sim, tem plano grátis: até 8 pessoas e 1 GB para as músicas, com escala, repertório, ensaio e conversa. Quando a banda crescer, ou quiser a Biblioteca de multitracks prontas, é só escolher um plano pago.'],
-      ['O Louvor Studio tem multitracks?', 'A banda sobe as multitracks que já tem e, nos planos pagos, usa também as da Biblioteca do Louvor Studio: multitracks prontas, cedidas por autores e produtores. O Louvor Studio não vende multitracks avulsas.'],
+      ['O Louvor Studio tem multitracks?', 'A banda sobe as multitracks que já tem e usa também, de graça, as da Biblioteca do Louvor Studio: multitracks prontas, cedidas por autores e produtores. O Louvor Studio não vende multitracks avulsas.'],
       ['Dá para tocar ao vivo no culto?', 'Sim, com o LS Live, que roda dentro do REAPER: a escala monta sozinha, cada parte da música vira um botão para tocar ao vivo e o click e o VS vão para as saídas certas da mesa. Veja em louvorstudio.app.br/ls-live.'],
       ['Como funciona o pagamento?', 'Os planos pagos são por mês ou por ano (no anual, você paga 10 meses e usa 12). Se um pagamento atrasar, a banda continua usando por 7 dias; depois fica só para consulta até acertar. Nada é apagado.'],
       ['Funciona no navegador ou preciso baixar?', 'Funciona no navegador do celular e do computador, sem instalar nada. No celular, dá para pôr na tela inicial e abrir como um app. Se preferir, baixe o app: para iPhone, na App Store, e para Android, na Google Play.'],

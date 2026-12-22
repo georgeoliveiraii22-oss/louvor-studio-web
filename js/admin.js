@@ -554,7 +554,7 @@
 
   // ------------------------------------------------------------------ Biblioteca do Louvor Studio (migração 0048)
   // As músicas são montadas numa banda da empresa pelo próprio app (enviar a multitrack, partes, click, letra).
-  // Aqui: qual banda é a biblioteca, quais músicas dela aparecem para os planos pagos e o crédito de cada uma.
+  // Aqui: qual banda é a biblioteca, quais músicas dela aparecem para as bandas (grátis para todas) e o crédito de cada uma.
   var B = { list: null, busy: false, err: null, edit: {} };
   function bibliotecaBox() {
     if (B.box) return B.box;
@@ -952,7 +952,7 @@
       check();
     }
     async function publicarTodas(lista) {
-      if (!confirm('Publicar ' + lista.length + (lista.length === 1 ? ' música' : ' músicas') + ' na biblioteca? Elas passam a aparecer para as bandas dos planos pagos. O crédito de cada uma fica como estiver (dá para mudar depois).')) return;
+      if (!confirm('Publicar ' + lista.length + (lista.length === 1 ? ' música' : ' músicas') + ' na biblioteca? Elas passam a aparecer para todas as bandas. O crédito de cada uma fica como estiver (dá para mudar depois).')) return;
       B.busy = true; paint();
       var erros = 0;
       for (var i = 0; i < lista.length; i++) {

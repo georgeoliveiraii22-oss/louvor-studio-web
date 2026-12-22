@@ -1268,33 +1268,33 @@
     // fica sem link; o e-mail (fora do app) leva à página de planos.
     { nome: 'Quentes, líderes: recado + notificação', canais: { app: true, push: true, email: false },
       grupo: { papel: ['lider'], temp: ['t_quente'] },
-      titulo: '{nome}, continue com a Biblioteca depois do teste',
-      texto: 'Que bom ver a sua banda usando o Louvor Studio! Os 7 dias grátis da Biblioteca estão acabando. Para continuar com as multitracks prontas, ' +
+      titulo: '{nome}, mais espaço para a Biblioteca',
+      texto: 'Que bom ver a sua banda usando o Louvor Studio! A Biblioteca é grátis, e cada música adicionada usa o espaço da banda. Para ter ' +
         'mais pessoas e mais espaço, assine um plano em Eu › Plano da banda. O plano Banda sai por R$ 29,90 por mês.',
       link: '', rotulo: '' },
     { nome: 'Quentes, líderes: e-mail', canais: { app: false, push: false, email: true },
       grupo: { papel: ['lider'], temp: ['t_quente'] },
-      titulo: '{nome}, não perca a Biblioteca da sua banda',
+      titulo: '{nome}, mais espaço para a sua banda',
       texto: 'Oi, {nome}!\n\nQue bom ver a sua banda usando o Louvor Studio nestes primeiros dias.\n\n' +
-        'Os 7 dias grátis da Biblioteca estão chegando ao fim. Com um plano pago, a banda continua com:\n\n' +
-        '• Biblioteca: mais de 100 multitracks prontas, cedidas por autores e produtores, para ensaiar sem subir nenhum arquivo.\n' +
+        'A Biblioteca do Louvor Studio é grátis, e cada música adicionada usa o espaço da banda. Com um plano pago, a banda tem:\n\n' +
+        '• Espaço para muitas músicas da Biblioteca: mais de 100 multitracks prontas, cedidas por autores e produtores.\n' +
         '• Mais gente e mais espaço: até 20 pessoas e 20 GB no plano Banda (R$ 29,90 por mês), ou mais nos planos Ministério e Igreja.\n' +
         '• Tudo o que vocês já usam: escalas, ensaio com multitrack, gravação da voz e conversa da banda.\n\n' +
         'No plano anual, vocês pagam 10 meses e usam 12.\n\n' +
-        'Se preferir, o plano Grátis continua valendo, mas as músicas da Biblioteca ficam indisponíveis até a banda assinar.',
+        'Se preferir, o plano Grátis continua valendo, com a Biblioteca, dentro do espaço dele.',
       link: 'https://louvorstudio.app.br/planos/', rotulo: 'Ver os planos' },
     // Um texto para cada temperatura (04/12/2026). O recado também aparece no app do iPhone: nada de link para pagar
     // fora (regra 3.1.1 da Apple); o caminho é Eu › Plano da banda. O e-mail (fora do app) pode levar à página de planos.
     { nome: 'Mornos, líderes: recado + notificação', canais: { app: true, push: true, email: false },
       grupo: { papel: ['lider'], temp: ['t_morno'] },
       titulo: '{nome}, a Biblioteca da sua banda está esperando',
-      texto: 'Vocês ainda estão nos 7 dias grátis da Biblioteca. Que tal adicionar agora as músicas do próximo culto? Em Repertório › Biblioteca, ' +
+      texto: 'A Biblioteca do Louvor Studio é grátis para a banda. Que tal adicionar agora as músicas do próximo culto? Em Repertório › Biblioteca, ' +
         'escolha a música e toque em Adicionar: a banda inteira já pode ensaiar com a multitrack.',
       link: '', rotulo: '' },
     { nome: 'Mornos, líderes: e-mail', canais: { app: false, push: false, email: true },
       grupo: { papel: ['lider'], temp: ['t_morno'] },
-      titulo: '{nome}, aproveite os dias grátis da Biblioteca',
-      texto: 'Oi, {nome}!\n\nA sua banda ainda está nos 7 dias grátis da Biblioteca do Louvor Studio: mais de 100 multitracks prontas, cedidas por autores e produtores.\n\n' +
+      titulo: '{nome}, aproveite a Biblioteca grátis',
+      texto: 'Oi, {nome}!\n\nA Biblioteca do Louvor Studio é grátis para a sua banda: mais de 100 multitracks prontas, cedidas por autores e produtores.\n\n' +
         'Uma dica para aproveitar: adicione agora as músicas do próximo culto.\n\n' +
         '1. Abra o Louvor Studio e vá em Repertório.\n2. Toque em Biblioteca do Louvor Studio.\n3. Escolha a música e toque em Adicionar ao repertório.\n\n' +
         'Pronto: a banda inteira já pode ensaiar, cada um no seu celular, ligando e desligando os instrumentos.\n\n' +
@@ -1410,7 +1410,7 @@
     { nome: 'Integrantes em teste: recado + notificação', canais: { app: true, push: true, email: false },
       grupo: { papel: ['liderado'], temp: ['t_quente', 't_morno'], sitb: ['s_teste'] },
       titulo: '{nome}, ensaie com as multitracks da Biblioteca',
-      texto: 'A sua banda está nos 7 dias grátis da Biblioteca do Louvor Studio. Abra as músicas do próximo culto e ensaie com a multitrack: ' +
+      texto: 'A Biblioteca do Louvor Studio é grátis para a sua banda. Abra as músicas do próximo culto e ensaie com a multitrack: ' +
         'deixe o seu instrumento mais alto ou tire ele para tocar junto.',
       link: '', rotulo: '' },
     { nome: 'Escala sem resposta: recado + notificação', canais: { app: true, push: true, email: false },
