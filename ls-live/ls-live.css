@@ -1,7 +1,7 @@
 /* Página do LS Live (louvorstudio.app.br/ls-live/). Usa os componentes de ../app.css, com a roupa do programa:
    grafite neutro, painéis com borda fina, azul do LS Live e as cores das partes (Source/Tema.h e musicas::corDaParte). */
 .lsl {
-  --bg: #141416; --fundo2: #1a1a1d; --panel: #222226; --elevado: #2c2c31; --control: #3a3a41; --line: #313137;
+  --bg: #050B12; --fundo2: #1a1a1d; --panel: #222226; --elevado: #2c2c31; --control: #3a3a41; --line: #313137;
   --text: #e6e6ea; --hi: #ffffff; --muted: #9d9da6; --fraco: #6c6c75;
   --accent: #2b9bff; --accent-light: #5cc0ff; --accent-soft: #1f3b57; --on-accent: #0b0b0d; --field: #1a1a1d;
   --lcd: #0b0c0e; --lcd-texto: #eaf4ff; --lcd-rotulo: #7c8591;
@@ -122,6 +122,8 @@
 .lsl-lista { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; }
 .lsl-lista li { position: relative; padding-left: 22px; color: var(--text); font-size: 15.5px; line-height: 1.45; }
 .lsl-lista li::before { content: ""; position: absolute; left: 0; top: 0.5em; width: 11px; height: 6px; border-radius: 2px; background: var(--accent); }
+.lsl-lista li.lsl-lista-cab { padding-left: 0; color: var(--hi); font-weight: 600; }
+.lsl-lista li.lsl-lista-cab::before { content: none; }
 
 /* Sozinho ou na DAW: um painel com a lista como as do programa */
 .lsl-daw { padding-top: 0 !important; }
@@ -157,7 +159,7 @@
 /* Preços */
 .lsl-precos-lead { color: var(--text); font-size: 17px; line-height: 1.5; max-width: 56ch; }
 .lsl-planos { display: grid; gap: 16px; margin-top: 36px; align-items: stretch; }
-@media (min-width: 980px) { .lsl-planos { grid-template-columns: 1fr 1.1fr; } }
+@media (min-width: 980px) { .lsl-planos { grid-template-columns: 1fr 1.12fr 1fr; } }
 .lsl-plano { display: flex; flex-direction: column; padding: 28px; border-radius: 16px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
 .lsl-plano h3 { font-size: 19px; line-height: 1.25; }
 .lsl-valor { margin-top: 14px; font-size: clamp(30px, 3.4vw, 40px); font-weight: 700; letter-spacing: -0.035em; color: var(--hi); font-variant-numeric: tabular-nums; }

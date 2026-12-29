@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.48.0', [
+      'LS Live grátis no Windows: qualquer conta baixa e toca as escalas da banda. O LS Live completo (saídas separadas, controlador, celular, tela do ministro, editar partes e o plugin) tem 7 dias grátis.'
+    ]],
     ['1.47.0', [
       'Página nova do LS Live: o programa para Windows e Mac, que também abre como plugin no REAPER e em outras DAWs.',
       'O logo do Louvor Studio agora é o mesmo em todo o site.'
