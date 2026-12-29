@@ -42,6 +42,8 @@
     return el;
   };
   var h = L.h;
+  /** O logo do Louvor Studio: sempre o arquivo oficial (/icon.svg), nunca redesenhado. */
+  L.logo = function (px) { var t = px || 36; return h('img', { class: 'logo-img', src: '/icon.svg', width: t, height: t, alt: '' }); };
   /** Troca os filhos de um elemento (aceita listas, como o h). */
   L.fill = function (el) {
     el.replaceChildren();
@@ -330,7 +332,7 @@
     var next = L.upcoming().slice(0, 5);
     var uid = L.uid();
     return h('nav', { class: 'nav' + (inner ? ' inner' : ''), 'aria-label': 'Abas' },
-      h('div', { class: 'side-only navbrand' }, h('span', { class: 'logo' }, ic('AudioLines', 20)), h('span', { class: 'brand' }, 'Louvor Studio')),
+      h('div', { class: 'side-only navbrand' }, L.logo(), h('span', { class: 'brand' }, 'Louvor Studio')),
       S.current ? h('div', { class: 'side-only navbandwrap' }, L.igreja.pill(S.current.org.name, 'navband')) : null,
       tabs,
       next.length ? h('div', { class: 'side-only navsec' }, h('div', { class: 'label' }, 'Próximas escalas'), next.map(function (s) {

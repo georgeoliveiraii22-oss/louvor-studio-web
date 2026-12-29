@@ -48,7 +48,7 @@
     setTimeout(function () { el.remove(); }, 2600);
   }
   function msg(title, text, link) {
-    root.replaceChildren(h('div', { class: 'adm-msg' }, h('span', { class: 'logo' }, h('span', { html: icon('lines', 22) })),
+    root.replaceChildren(h('div', { class: 'adm-msg' }, h('img', { class: 'logo-img', src: '/icon.svg', width: 36, height: 36, alt: '' }),
       h('h1', null, title), h('p', null, text), link ? h('a', { class: 'btn', href: link[1] }, link[0]) : null));
   }
   var ICONS = {
@@ -104,7 +104,7 @@
 
     root.replaceChildren(
       h('header', { class: 'adm-top' }, h('div', { class: 'wrap' },
-        h('span', { class: 'logo', html: icon('lines', 20) }),
+        h('img', { class: 'logo-img', src: '/icon.svg', width: 36, height: 36, alt: '' }),
         h('div', { class: 'grow' }, h('div', { class: 'brand' }, 'Administração'), h('div', { class: 'muted small' }, A.me.email)),
         h('a', { class: 'btn', href: 'crm/', style: { minHeight: '40px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' } }, 'CRM'),
         h('a', { class: 'btn2', href: '../', style: { minHeight: '40px', textDecoration: 'none' } }, 'Voltar ao app'))),

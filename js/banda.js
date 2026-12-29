@@ -5,6 +5,10 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.47.0', [
+      'Página nova do LS Live: o programa para Windows e Mac, que também abre como plugin no REAPER e em outras DAWs.',
+      'O logo do Louvor Studio agora é o mesmo em todo o site.'
+    ]],
     ['1.46.1', [
       'Estúdio: música com mais de uma faixa de click (por exemplo um click só da intro) fica com a grade do começo ao fim.'
     ]],

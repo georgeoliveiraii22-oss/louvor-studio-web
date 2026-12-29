@@ -71,7 +71,7 @@
           h('div', { class: 'txt' }, U.textLinks(m.body)),
           h('div', { class: 'tm' }, hora(m.created_at)));
         list.appendChild(h('div', { class: 'bubrow' + (mine ? ' mine' : ''), style: { marginTop: show ? '6px' : 0 } },
-          !mine ? (show ? h('span', { class: 'logo sup-logo', 'aria-hidden': 'true' }, ic('AudioLines', 16)) : h('span', { style: { width: '30px', flex: 'none' } })) : null, bubble));
+          !mine ? (show ? L.logo(30) : h('span', { style: { width: '30px', flex: 'none' } })) : null, bubble));
         prevDay = day; prevAutor = m.autor;
       });
       setTimeout(function () { list.scrollTop = list.scrollHeight; }, 0);

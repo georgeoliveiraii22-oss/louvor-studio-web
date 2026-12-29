@@ -67,7 +67,7 @@
 
   A.landing = function () {
     var top = h('header', { class: 'site-top' }, h('div', { class: 'wrap' },
-      h('span', { class: 'logo' }, ic('AudioLines', 20)), h('span', { class: 'brand' }, 'Louvor Studio'),
+      L.logo(), h('span', { class: 'brand' }, 'Louvor Studio'),
       h('nav', { 'aria-label': 'Seções' },
         [['organizar', 'Organizar'], ['ensaiar', 'Ensaiar'], ['aovivo', 'Ao vivo'], ['tutoriais', 'Tutoriais'], ['planos', 'Planos']].map(function (x) {
           return h('a', { href: '#' + x[0], onclick: function (e) { e.preventDefault(); jump(x[0]); } }, x[1]);
@@ -194,7 +194,7 @@
       h('div', { class: 'ctas' }, U.btn('Criar minha conta', 'UserPlus', function () { goEntry('criar'); }), U.btn2('Entrar', 'LogIn', function () { goEntry('entrar'); })))));
 
     var foot = h('footer', { class: 'site-foot' }, h('div', { class: 'wrap' },
-      h('span', { class: 'row', style: { gap: '10px' } }, h('span', { class: 'logo', style: { width: '28px', height: '28px', borderRadius: '8px' } }, ic('AudioLines', 16)), h('span', { class: 'hi semi' }, 'Louvor Studio')),
+      h('span', { class: 'row', style: { gap: '10px' } }, L.logo(28), h('span', { class: 'hi semi' }, 'Louvor Studio')),
       h('span', null, 'O ensaio da sua banda, em qualquer lugar.'),
       h('span', { class: 'sp' }),
       h('a', { href: '#', onclick: function (e) { e.preventDefault(); goEntry('entrar'); } }, 'Entrar'),
@@ -585,7 +585,7 @@
     // Menu do lado (computador)
     var proxNew = d('px-prox px-new', d('px-date', sp('', 'DOM'), h('b', null, '20')), d('', h('b', null, 'Culto de domingo'), sp('', '19:00 · você está')));
     var side = M ? null : d('px-side',
-      d('px-brand', h('span', { class: 'px-logo' }, ic('AudioLines', 18)), 'Louvor Studio'),
+      d('px-brand', L.logo(34), 'Louvor Studio'),
       bandChip(),
       d('px-nav', [['House', 'Início'], ['CalendarDays', 'Escalas', 1, 1], ['Library', 'Repertório'], ['MessagesSquare', 'Conversa', 3], ['Users', 'Banda'], ['CircleUser', 'Eu', 1]].map(function (x) {
         return d('px-navi' + (x[3] ? ' on' : ''), ic(x[0], 19), sp('', x[1]), x[2] ? sp('px-badge', x[2]) : null);

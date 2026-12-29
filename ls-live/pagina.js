@@ -1,11 +1,11 @@
 // Página do LS Live (louvorstudio.app.br/ls-live/). Fica num arquivo porque a CSP não deixa script dentro do HTML.
-// Vídeo de demonstração: quando existir, ponha o arquivo em ls-live/video/demo.mp4 (e a capa em video/capa.webp)
-// e preencha VIDEO.src abaixo. Um link do YouTube também serve (VIDEO.youtube = 'id do vídeo').
+// Vídeo: o antigo era da extensão do REAPER; o do programa novo ainda não existe. Quando existir, ponha o arquivo em
+// ../video/tutoriais/ e preencha VIDEO.src (e a capa em VIDEO.capa). Um link do YouTube também serve (VIDEO.youtube = 'id').
 (function () {
   'use strict';
-  var VIDEO = { src: '../video/tutoriais/ls-live.mp4', capa: '../video/tutoriais/ls-live.jpg', youtube: '' };
+  var VIDEO = { src: '', capa: '', youtube: '' };
 
-  document.addEventListener('DOMContentLoaded', function () {
+  function video() {
     var sec = document.getElementById('video');
     if (!sec || !(VIDEO.src || VIDEO.youtube)) return;
     var box = sec.querySelector('.lsl-video-box');
@@ -27,5 +27,27 @@
       box.appendChild(v);
     }
     sec.hidden = false;
-  });
+  }
+
+  // No Mac, o botão do Mac vem primeiro e em destaque
+  function sistema() {
+    var ehMac = /Mac/i.test(navigator.platform || '') || /Macintosh/i.test(navigator.userAgent || '');
+    if (!ehMac || 'ontouchend' in document) return;
+    var win = document.querySelector('.lsl-ctas [data-so="win"]'), mac = document.querySelector('.lsl-ctas [data-so="mac"]');
+    if (!win || !mac) return;
+    win.className = 'btn2 lsl-baixar2';
+    mac.className = 'btn lsl-baixar';
+    mac.parentNode.insertBefore(mac, win);
+  }
+
+  // A versão publicada (a mesma que o LS Live confere para avisar de versão nova)
+  function versao() {
+    var alvo = document.querySelector('[data-versao]');
+    if (!alvo || !window.fetch) return;
+    fetch('programa.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (j && j.versao) alvo.textContent = j.versao;
+    }).catch(function () {});
+  }
+
+  document.addEventListener('DOMContentLoaded', function () { video(); sistema(); versao(); });
 })();

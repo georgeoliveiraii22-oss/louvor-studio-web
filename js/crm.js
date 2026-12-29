@@ -80,7 +80,7 @@
   function tipoNome(t) { return (TIPOS.find(function (x) { return x[0] === t; }) || [0, t])[1]; }
 
   function msg(title, text, link) {
-    root.replaceChildren(h('div', { class: 'adm-msg' }, h('span', { class: 'logo', html: icon('lines', 22) }),
+    root.replaceChildren(h('div', { class: 'adm-msg' }, h('img', { class: 'logo-img', src: '/icon.svg', width: 36, height: 36, alt: '' }),
       h('h1', null, title), h('p', null, text), link ? h('a', { class: 'btn', href: link[1] }, link[0]) : null));
   }
 
@@ -132,7 +132,7 @@
     // replaceChildren escreveria "null" na página: só entra o que existe.
     root.replaceChildren.apply(root, [
       h('header', { class: 'adm-top' }, h('div', { class: 'wrap' },
-        h('span', { class: 'logo', html: icon('lines', 20) }),
+        h('img', { class: 'logo-img', src: '/icon.svg', width: 36, height: 36, alt: '' }),
         h('div', { class: 'grow' }, h('div', { class: 'brand' }, 'CRM'), h('div', { class: 'muted small' }, C.me.email)),
         h('button', { class: 'btn2 crm-btn', title: 'Atualizar', onclick: function () { C.pessoas = null; render(); recarregar(); } }, ic('refresh', 16), h('span', { class: 'crm-hide-sm' }, 'Atualizar')),
         h('a', { class: 'btn2 crm-btn', href: '../' }, 'Administração'))),

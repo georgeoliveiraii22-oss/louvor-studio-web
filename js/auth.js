@@ -60,7 +60,7 @@
       : S.entry === 'convite' ? 'Depois você digita o código de convite que o líder mandou.' : 'Depois você dá um nome para a sua banda e convida o pessoal.';
     return h('div', { class: 'screen authwrap' },
       h('div', { class: 'row' }, U.iconBtn('ChevronLeft', 'Voltar', function () { S.entry = null; A.loginState = null; L.render(); }),
-        h('span', { class: 'logo' }, ic('AudioLines', 20)), h('span', { class: 'brand' }, 'Louvor Studio')),
+        L.logo(), h('span', { class: 'brand' }, 'Louvor Studio')),
       h('div', { style: { height: '12px' } }),
       U.title(st.mode === 'entrar' ? 'Que bom te ver de novo.' : 'Crie sua conta', sub),
       h('div', { class: 'row' },
@@ -98,7 +98,7 @@
     upd();
     return h('div', { class: 'screen authwrap' },
       h('div', { class: 'row' }, U.iconBtn('ChevronLeft', 'Voltar', function () { st.confirm = false; L.render(); }),
-        h('span', { class: 'logo' }, ic('AudioLines', 20)), h('span', { class: 'brand' }, 'Louvor Studio')),
+        L.logo(), h('span', { class: 'brand' }, 'Louvor Studio')),
       h('div', { style: { height: '12px' } }),
       U.title('Confirme seu e-mail', 'Mandamos um código de 6 números para ' + st.email.trim() + '. Olhe também a caixa de spam.'),
       U.field(st.code || '', 'Código do e-mail', function (v) { st.code = v.replace(/\D/g, '').slice(0, 8); upd(); }, { inputmode: 'numeric', autocomplete: 'one-time-code' }),
@@ -196,7 +196,7 @@
     var last = L.store.get('banda', null);
     var bands = S.memberships.slice().sort(function (a, b) { return (a.org.id === last ? 0 : 1) - (b.org.id === last ? 0 : 1) || a.org.name.localeCompare(b.org.name); });
     return h('div', { class: 'screen narrow chooser' },
-      h('span', { class: 'logo big' }, ic('AudioLines', 26)),
+      L.logo(52),
       h('h1', { class: 'h1' }, 'Escolha a banda'),
       U.body(bands.length === 1 ? 'Toque na sua banda para entrar.' : 'Você está em ' + bands.length + ' bandas. Toque na que quer abrir agora; dá para trocar depois em Eu › Minhas bandas.', 'var(--text)', 15),
       h('div', { class: 'list' }, bands.map(function (b) {
