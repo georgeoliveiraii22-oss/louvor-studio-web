@@ -493,16 +493,36 @@
     var v = SEC.snapEdge(b, st.grid.downbeats, t, MAGNET_PX * 0.6 / pps());
     return v === null ? t : v;
   }
-  /** Grade da banda; sem ela, procura a faixa do click pelo nome e monta a grade (como o app). */
+  /** Grade da banda; sem ela, procura as faixas do click pelo nome e monta a grade (como o app).
+      Música com mais de um click (um só da intro e outro da música) fica com as grades juntas (G.merge).
+      Grade salva antes disso (versão 1) com um desses clicks é refeita, para valer do começo ao fim. */
   function prepareGrid(row) {
-    st.grid = G.fromRow(row);
-    if (st.grid) return;
-    var tr = G.guessClickTrack(st.tracks);
-    var g = tr && gridFrom(tr);
-    if (!g) return;
+    var saved = G.fromRow(row);
+    var clicks = G.guessClickTracks(st.tracks);
+    var old = saved && saved.version < 2 && clicks.length > 1 && clicks.some(function (t) { return t.id === saved.trackId; });
+    st.grid = saved;
+    if (saved && !old) return;
+    var found = clicks.map(function (tr) { return { tr: tr, g: gridFrom(tr) }; }).filter(function (x) { return x.g; });
+    if (!found.length) return;
+    var pick = found[0];
+    found.forEach(function (x) { if (x.g.beats.length > pick.g.beats.length) pick = x; });
+    var g = pick.g;
+    if (found.length > 1) {
+      // cada grade vai para a linha do tempo (a faixa pode estar deslocada) e a junta volta para a faixa principal
+      var shiftOf = function (tr) {
+        var tg = targets().find(function (t) { return t.key === 'track:' + tr.id; });
+        return tg ? region(tg, editOf(tg.key)).shift : 0;
+      };
+      var base = shiftOf(pick.tr);
+      var m = G.merge(found.map(function (x) {
+        var sh = shiftOf(x.tr);
+        return { beats: x.g.beats.map(function (b) { return b + sh; }), downbeats: x.g.downbeats, beatsPerBar: x.g.beatsPerBar, accent: x.g.accent };
+      }));
+      if (m) g = { trackId: pick.tr.id, beats: m.beats.map(function (b) { return b - base; }), downbeats: m.downbeats, beatsPerBar: m.beatsPerBar, accent: m.accent, saved: false };
+    }
     st.grid = g;
     // Quem edita o áudio já deixa a grade salva para a banda (o app faz igual).
-    if (L.perm.edit()) sb.from('beat_grids').upsert(G.toRow(st.pid, tr.id, st.grid), { onConflict: 'project_id' }).then(function () {}, function () {});
+    if (L.perm.edit()) sb.from('beat_grids').upsert(G.toRow(st.pid, g.trackId, st.grid), { onConflict: 'project_id' }).then(function () {}, function () {});
   }
   /** Grade a partir dos tics de uma faixa (null se não achar um click nela). */
   function gridFrom(tr) {

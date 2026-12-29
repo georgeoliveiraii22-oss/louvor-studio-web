@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.46.1', [
+      'Estúdio: música com mais de uma faixa de click (por exemplo um click só da intro) fica com a grade do começo ao fim.'
+    ]],
     ['1.46.0', [
       'Biblioteca do Louvor Studio grátis para todas as bandas, em qualquer plano. Cada música adicionada usa o espaço do plano da banda.'
     ]],
