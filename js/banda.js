@@ -5,6 +5,9 @@
   var B = { view: 'conversas' };
 
   L.NEWS = [
+    ['1.49.0', [
+      'Tutorial novo em vídeo: o LS Live do cadastro ao culto, com o programa atual (criar a banda, enviar o VS, marcar as partes, montar a escala e tocar ao vivo). Está em Tutoriais e na página do LS Live.'
+    ]],
     ['1.48.0', [
       'LS Live grátis no Windows: qualquer conta baixa e toca as escalas da banda. O LS Live completo (saídas separadas, controlador, celular, tela do ministro, editar partes e o plugin) tem 7 dias grátis.'
     ]],

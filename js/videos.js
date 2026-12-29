@@ -18,9 +18,9 @@
     { id: 'partes', tema: 'ensaiar', icon: 'Flag', titulo: 'Marcar as partes',
       sub: 'Intro, Verso, Refrão: detectar sozinho, corrigir e ensaiar parte por parte.',
       versoes: [v('No computador', 'partes-site', '3:40', false), v('No celular', 'partes-celular', '0:55', true)] },
-    { id: 'lslive', tema: 'aovivo', icon: 'MonitorPlay', titulo: 'LS Live no REAPER',
-      sub: 'Baixar, instalar, montar a escala e tocar ao vivo no culto.',
-      versoes: [v('No computador', 'ls-live', '6:16', false)] }
+    { id: 'lslive', tema: 'aovivo', icon: 'MonitorPlay', titulo: 'LS Live: do cadastro ao culto',
+      sub: 'Criar a banda, enviar o VS, marcar as partes, montar a escala e tocar o culto no LS Live. Voz: Lucas (iluucasz), CC BY 4.0.',
+      versoes: [v('No computador', 'ls-live', '9:31', false)] }
   ];
   L.video = function (id) { return L.VIDEOS.filter(function (x) { return x.id === id; })[0]; };
 

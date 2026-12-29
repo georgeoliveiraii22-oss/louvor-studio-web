@@ -1,9 +1,9 @@
 // Página do LS Live (louvorstudio.app.br/ls-live/). Fica num arquivo porque a CSP não deixa script dentro do HTML.
-// Vídeo: o antigo era da extensão do REAPER; o do programa novo ainda não existe. Quando existir, ponha o arquivo em
-// ../video/tutoriais/ e preencha VIDEO.src (e a capa em VIDEO.capa). Um link do YouTube também serve (VIDEO.youtube = 'id').
+// Vídeo: o tutorial completo do programa (29/12/2026), o mesmo da seção Tutoriais do site (../video/tutoriais/).
+// Um link do YouTube também serve (VIDEO.youtube = 'id').
 (function () {
   'use strict';
-  var VIDEO = { src: '', capa: '', youtube: '' };
+  var VIDEO = { src: '../video/tutoriais/ls-live.mp4', capa: '../video/tutoriais/ls-live.jpg', youtube: '' };
 
   function video() {
     var sec = document.getElementById('video');
